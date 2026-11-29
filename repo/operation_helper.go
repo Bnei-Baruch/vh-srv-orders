@@ -26,8 +26,8 @@ type sqlQuery struct {
 // the email of toKc's account changes. A revert is the same call with the
 // sides swapped.
 //
-// A revert is not exact: it moves every orders, payments and payments_pelecard
-// row on the key, including rows created under it after the rename. Rename
+// A revert is not exact: it moves every payments and payments_pelecard row on
+// the key, including rows created under it after the rename. Rename
 // A→B, the member pays under B, revert: that payment moves to A.
 func renameStatements(fromEmail, toEmail string, fromKc *string, toKc string) []sqlQuery {
 	var q []sqlQuery
@@ -38,7 +38,6 @@ func renameStatements(fromEmail, toEmail string, fromKc *string, toKc string) []
 		q = append(q,
 			sqlQuery{SQL: `UPDATE accounts SET "Email" = $1, "UserKey" = $2 WHERE "Email" = $3 AND "UserKey" = $4`,
 				Args: []any{toEmail, toKc, fromEmail, *fromKc}, oneRow: true},
-			sqlQuery{SQL: `UPDATE orders SET userkey = $1 WHERE userkey = $2`, Args: []any{toKc, *fromKc}},
 			sqlQuery{SQL: `UPDATE payments_pelecard SET ord_key = $1 WHERE ord_key = $2`, Args: []any{toKc, *fromKc}},
 			sqlQuery{SQL: `UPDATE payments SET "Ordkey" = $1 WHERE "Ordkey" = $2`, Args: []any{toKc, *fromKc}},
 		)

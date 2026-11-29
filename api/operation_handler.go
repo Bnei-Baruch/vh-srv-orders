@@ -35,8 +35,8 @@ func (o *OrdersAPI) handleOperationCreate(c *gin.Context) {
 	ID, dbErr := o.repo.PerformOperation(c.Request.Context(), opr)
 
 	if dbErr != nil {
-		if errors.Is(dbErr, common.ErrAccountKeyTaken) {
-			c.JSON(http.StatusConflict, gin.H{"error": common.ErrAccountKeyTaken.Error()})
+		if errors.Is(dbErr, common.ErrAccountKeyTaken) || errors.Is(dbErr, common.ErrOperationNoAccount) {
+			c.JSON(http.StatusConflict, gin.H{"error": dbErr.Error()})
 			return
 		}
 		c.Status(http.StatusInternalServerError)
@@ -67,6 +67,15 @@ func (o *OrdersAPI) handleOperationRevert(c *gin.Context) {
 
 	revertErr := o.repo.RevertOperation(c.Request.Context(), *opr.NewEmail, *opr.OldEmail)
 
+	if errors.Is(revertErr, common.ErrOperationNotFound) {
+		c.JSON(http.StatusNotFound, gin.H{"error": revertErr.Error()})
+		return
+	}
+	if errors.Is(revertErr, common.ErrOperationReverted) || errors.Is(revertErr, common.ErrOperationNoAccount) ||
+		errors.Is(revertErr, common.ErrAccountKeyTaken) || errors.Is(revertErr, common.ErrOperationIncomplete) {
+		c.JSON(http.StatusConflict, gin.H{"error": revertErr.Error()})
+		return
+	}
 	if revertErr != nil {
 		_ = c.Error(fmt.Errorf("error while reverting operation: %w", revertErr))
 		c.JSON(http.StatusInternalServerError, gin.H{"error": revertErr.Error()})

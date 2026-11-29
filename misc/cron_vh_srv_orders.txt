@@ -4,3 +4,6 @@
 0 0 * * * root docker exec  vh-srv-orders ./robokasa.sh
 # update specials
 15 0 * * * root docker exec  vh-srv-orders ./activate_specials.sh
+# settle renewal charges held charge_pending (no known outcome); a no-op when none are held,
+# a Sentry alert for any still unsettled at external_payments
+0 3 * * * root docker exec  vh-srv-orders ./orders billing reconcile-pending

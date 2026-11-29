@@ -1,4 +1,9 @@
-all: true
+# Exported interfaces only. An unexported one yields an unexported mock, which
+# nothing outside internal/mocks can reach, so it would be generated code no
+# test can use (repo's execer, for one). include-interface-regex is ignored
+# under `all: true`, hence false.
+all: false
+include-interface-regex: '^[A-Z]'
 dir: './internal/mocks'
 filename: '{{.InterfaceDirRelative}}_mocks.go'
 force-file-write: true

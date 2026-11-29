@@ -23,10 +23,11 @@ import (
 	"github.com/Bnei-Baruch/vh-srv-orders/repo"
 )
 
-// paymentCallContext keeps the request's values but not its cancellation: the
-// handler has already written payment rows and checkout may already be opening
-// the page, so a caller going away must not abandon the call. OpenPage's client
-// timeout bounds it instead. Same convention as the renewal path.
+// paymentCallContext keeps the request's values but not its cancellation:
+// checkout may already be opening the page (and order-and-pay has already
+// written payment rows), so a caller going away must not abandon the call.
+// OpenPage's client timeout bounds it instead. Same convention as the renewal
+// path.
 func paymentCallContext(c *gin.Context) context.Context {
 	return context.WithoutCancel(c.Request.Context())
 }

@@ -444,8 +444,8 @@ func Test_get_transaction_id_beyond_int4_is_400(t *testing.T) {
 	GET(t, a, "/v2/transaction/2147483648", http.StatusBadRequest)
 }
 
-// The caller hanging up mid-call must not cancel the page request: the payment
-// rows are written and checkout may already be opening the page.
+// The caller hanging up mid-call must not cancel the page request: checkout may
+// already be opening the page.
 func Test_new_token_page_call_survives_the_caller_going_away(t *testing.T) {
 	a := NewTestApp(t)
 	defer CloseTestApp(a)
@@ -486,7 +486,7 @@ func assertPageCallSurvivesTheCaller(t *testing.T, a *App, path, body string) {
 		case <-r.Context().Done():
 			outboundCancelled <- true
 			return
-		case <-time.After(300 * time.Millisecond):
+		case <-time.After(time.Second):
 			outboundCancelled <- false
 		}
 		w.Header().Set("Content-Type", "application/json")

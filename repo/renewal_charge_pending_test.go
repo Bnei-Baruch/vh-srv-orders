@@ -142,6 +142,87 @@ func TestFinalizeRenewal_DeclineLeavesOtherFlagsAlone(t *testing.T) {
 	assert.Equal(t, common.OrderFlagSkip, order.Flag.String)
 }
 
+// The flag step of billing start must not release a hold. ClearAllFlags
+// keeps it, and FlagOrdersToRenew, which picks the order (paid, globalmembership,
+// last paid before this month), leaves it held instead of setting torenew.
+// Otherwise the order is charged again and its payment never settled.
+func TestFlagStep_KeepsAHeldOrderHeld(t *testing.T) {
+	db, ctx := newTestDB(t)
+	_, orderID, _ := setupRenewalTestData(t, db, ctx)
+	_, err := db.pool.Exec(ctx, `UPDATE orders SET userkey = 'uk-held', "ProductType" = $1,
+		"Status" = $2, "PaymentDate" = now() - interval '2 months' WHERE id = $3`,
+		common.ProductTypeGlobalMembership, common.OrderStatusPaid, orderID)
+	require.NoError(t, err)
+	require.NoError(t, db.MarkRenewalChargePending(ctx, uint(orderID)))
+
+	require.NoError(t, db.ClearAllFlags(ctx))
+	now := time.Now()
+	_, err = db.FlagOrdersToRenew(ctx, int64(now.Month()), int64(now.Year()))
+	require.NoError(t, err)
+
+	order, err := db.GetOrderByID(ctx, uint(orderID))
+	require.NoError(t, err)
+	assert.Equal(t, common.OrderFlagChargePending, order.Flag.String)
+	toRenew, err := db.GetOrderIDsToRenew(ctx)
+	require.NoError(t, err)
+	assert.NotContains(t, toRenew, uint(orderID))
+}
+
+// A payment is finalized once. A second run settling it again (overlapping
+// reconcile-pending runs) is refused, and the first outcome stands: here a
+// renewed order must not be turned back to nosuccess.
+func TestFinalizeRenewal_RefusesAPaymentNoLongerPending(t *testing.T) {
+	db, ctx := newTestDB(t)
+	_, orderID, _ := setupRenewalTestData(t, db, ctx)
+	data, err := db.LoadRenewalData(ctx, uint(orderID))
+	require.NoError(t, err)
+	payment, err := db.CreateRenewalPayment(ctx, data, 80, common.CurrencyNIS, "v1", null.JSON{}, "t")
+	require.NoError(t, err)
+
+	charged := *payment
+	charged.PaymentStatus = null.StringFrom(common.PaymentStatusSuccess)
+	charged.Success = null.StringFrom("1")
+	require.NoError(t, db.FinalizeRenewal(ctx, uint(orderID), &charged))
+
+	declined := *payment
+	declined.PaymentStatus = null.StringFrom(common.PaymentStatusFailed)
+	declined.Success = null.StringFrom("0")
+	err = db.FinalizeRenewal(ctx, uint(orderID), &declined)
+	require.ErrorIs(t, err, common.ErrPaymentNotPending)
+	assert.ErrorIs(t, err, common.ErrPostPayment)
+
+	order, err := db.GetOrderByID(ctx, uint(orderID))
+	require.NoError(t, err)
+	assert.Equal(t, common.OrderStatusPaid, order.Status.String)
+	assert.Equal(t, common.OrderFlagRenewed, order.Flag.String)
+	stored, err := db.GetPaymentByID(ctx, payment.ID)
+	require.NoError(t, err)
+	assert.Equal(t, common.PaymentStatusSuccess, stored.PaymentStatus.String)
+}
+
+// A charge settled later is dated when it was made: settled in the next month,
+// PaymentDate must still fall in the month charged, or FlagOrdersToRenew takes
+// the member as paid for the next month too.
+func TestFinalizeRenewal_PaymentDateIsWhenTheChargeWasMade(t *testing.T) {
+	db, ctx := newTestDB(t)
+	_, orderID, _ := setupRenewalTestData(t, db, ctx)
+	data, err := db.LoadRenewalData(ctx, uint(orderID))
+	require.NoError(t, err)
+	payment, err := db.CreateRenewalPayment(ctx, data, 80, common.CurrencyNIS, "v1", null.JSON{}, "t")
+	require.NoError(t, err)
+	chargedAt := time.Now().Add(-40 * 24 * time.Hour).Truncate(time.Second)
+	_, err = db.pool.Exec(ctx, `UPDATE payments SET created_at = $1 WHERE id = $2`, chargedAt, payment.ID)
+	require.NoError(t, err)
+
+	payment.PaymentStatus = null.StringFrom(common.PaymentStatusSuccess)
+	payment.Success = null.StringFrom("1")
+	require.NoError(t, db.FinalizeRenewal(ctx, uint(orderID), payment))
+
+	order, err := db.GetOrderByID(ctx, uint(orderID))
+	require.NoError(t, err)
+	assert.WithinDuration(t, chargedAt, order.PaymentDate.Time, time.Second)
+}
+
 // addRenewalOrder adds a second torenew recurring order with a successful
 // payment to an existing account (one account per key, so setupRenewalTestData
 // cannot run twice in a test).

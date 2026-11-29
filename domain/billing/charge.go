@@ -30,6 +30,9 @@ type resolvedOrder struct {
 // past this point the rest of the run would fail the same way, each order
 // leaving a failed payment row and telling the member their payment failed.
 // Stopping leaves those orders untouched for a re-run once the credential works.
+// Charges that keep ending with no known outcome count the same way: each holds
+// its order charge_pending, and an external_payments outage would otherwise hold
+// the whole run.
 //
 // Why 10: above one wave of in-flight orders (RENEWAL_MAX_WORKERS, default 5),
 // so one failed token refresh that fails every worker at once does not stop
@@ -43,23 +46,45 @@ const credentialStopThreshold = 10
 // because orders kept failing on the credential.
 var ErrChargeStoppedOnCredential = errors.New("charge stopped: orders keep failing on the credential")
 
-// credentialBreaker counts consecutive orders that failed on the credential.
-// Any other outcome resets the count. With several workers, "consecutive" is
-// in completion order, which is what matters: a credential that works for
-// anyone resets it.
-type credentialBreaker struct {
+// ErrChargeStoppedOnUnknownOutcome is returned when the charge phase stopped
+// early because charges kept getting no clear answer: external_payments or its
+// proxy is failing every call. Each such order is held charge_pending, so going
+// on would hold the whole run until reconcile-pending releases it.
+var ErrChargeStoppedOnUnknownOutcome = errors.New("charge stopped: charges keep ending with no known outcome")
+
+// stopReasonOutcomeUnknown is the stop reason of an order held charge_pending.
+const stopReasonOutcomeUnknown = "outcome_unknown"
+
+// runBreaker counts consecutive orders that failed in a way every other order
+// would too: on the credential, or with no known outcome. Any other outcome
+// resets the count. With several workers, "consecutive" is in completion
+// order, which is what matters: a call that works for anyone resets it.
+type runBreaker struct {
 	consecutive atomic.Int64
 	tripped     atomic.Bool
+	// tripReason is the stop reason of the order that tripped it. Written
+	// once, by that worker; read only after the workers are done.
+	tripReason string
 }
 
-func (b *credentialBreaker) record(credentialFailed bool) {
-	if !credentialFailed {
+// record counts one order's outcome: its stop reason, "" when it does not
+// count towards stopping.
+func (b *runBreaker) record(reason string) {
+	if reason == "" {
 		b.consecutive.Store(0)
 		return
 	}
-	if b.consecutive.Add(1) >= credentialStopThreshold {
-		b.tripped.Store(true)
+	if b.consecutive.Add(1) >= credentialStopThreshold && b.tripped.CompareAndSwap(false, true) {
+		b.tripReason = reason
 	}
+}
+
+// stopError names why the run stopped.
+func (b *runBreaker) stopError() error {
+	if b.tripReason == stopReasonOutcomeUnknown {
+		return ErrChargeStoppedOnUnknownOutcome
+	}
+	return ErrChargeStoppedOnCredential
 }
 
 // chargeWithPricing runs the two-phase charge process:
@@ -192,7 +217,7 @@ func (s *BillingService) chargeResolved(ctx context.Context, orders []resolvedOr
 
 	// Not a cancelled context: FinalizeRenewal runs on ctx, and an order already
 	// charged must still be finalized.
-	var breaker credentialBreaker
+	var breaker runBreaker
 	var processed atomic.Int64
 
 	orderChan := make(chan resolvedOrder, maxWorkers)
@@ -257,6 +282,7 @@ dispatchLoop:
 		slog.Float64("outcome_unknown_nis", stats.reasonFailedSum.Get("outcome_unknown:"+common.CurrencyNIS)),
 		slog.Float64("outcome_unknown_usd", stats.reasonFailedSum.Get("outcome_unknown:"+common.CurrencyUSD)),
 		slog.Float64("outcome_unknown_eur", stats.reasonFailedSum.Get("outcome_unknown:"+common.CurrencyEUR)),
+		slog.Int64("outcome_unknown_not_held", stats.errorCount.Get("outcome_unknown_not_held")),
 		slog.Int64("unauthorized_errors", stats.errorCount.Get("unauthorized")),
 		slog.Int64("no_credential_errors", stats.errorCount.Get("no_credential")),
 		slog.Float64("no_credential_failed_nis", stats.reasonFailedSum.Get("no_credential:"+common.CurrencyNIS)),
@@ -291,16 +317,16 @@ dispatchLoop:
 		// The callers report it to Sentry and the log; reporting it here too gave
 		// two events per stop.
 		return int(successCount), fmt.Errorf("%w: at least %d orders in a row; %d of %d orders left untouched (flag torenew) for a re-run of billing start",
-			ErrChargeStoppedOnCredential, credentialStopThreshold, untouched, len(orders))
+			breaker.stopError(), credentialStopThreshold, untouched, len(orders))
 	}
 
 	return int(successCount), nil
 }
 
 // processWithRecovery processes a single resolved order with panic recovery and terminal fallback.
-// It reports whether the order failed on the credential, which the caller
-// counts towards stopping the run.
-func (s *BillingService) processWithRecovery(ctx context.Context, workerID int, ro resolvedOrder, stats *chargeStats) (credentialFailed bool) {
+// It returns the order's stop reason (see stopReason), which the caller counts
+// towards stopping the run.
+func (s *BillingService) processWithRecovery(ctx context.Context, workerID int, ro resolvedOrder, stats *chargeStats) (failureReason string) {
 	ctx = context.WithValue(ctx, common.CtxLogger, utils.LogFor(ctx).With(
 		slog.Int("worker_id", workerID),
 		slog.Uint64("order_id", uint64(ro.OrderID))))
@@ -350,12 +376,8 @@ func (s *BillingService) processWithRecovery(ctx context.Context, workerID int, 
 			return
 		}
 		// Token declined — fall through to EMV
-	} else if errors.Is(tokenErr, pelecard.ErrOutcomeUnknown) {
-		// It may have been charged: the EMV leg could take the money twice.
-		recordOutcomeUnknown(ctx, hub, stats, pelecard.TokenTerminal.Name, ro.Price, tokenErr)
-		return false
 	} else if handleNonRetryableError(ctx, hub, stats, pelecard.TokenTerminal.Name, ro.Price, tokenPayment, tokenErr) {
-		return credentialFailureReason(tokenErr) != ""
+		return stopReason(tokenErr)
 	} else {
 		log.Error("Token terminal gateway error, falling back to EMV", slog.Any("err", tokenErr))
 		captureError(hub, pelecard.TokenTerminal.Name, "gateway", tokenErr)
@@ -375,13 +397,8 @@ func (s *BillingService) processWithRecovery(ctx context.Context, workerID int, 
 		return
 	}
 
-	if errors.Is(emvErr, pelecard.ErrOutcomeUnknown) {
-		recordOutcomeUnknown(ctx, hub, stats, pelecard.EMVTerminal.Name, ro.Price, emvErr)
-		return false
-	}
-
 	if handleNonRetryableError(ctx, hub, stats, pelecard.EMVTerminal.Name, ro.Price, emvPayment, emvErr) {
-		return credentialFailureReason(emvErr) != ""
+		return stopReason(emvErr)
 	}
 
 	// Gateway error on both terminals
@@ -391,7 +408,7 @@ func (s *BillingService) processWithRecovery(ctx context.Context, workerID int, 
 	stats.failedSum.Inc(ro.Price.Currency, ro.Price.Amount)
 	stats.versionFailedSum.Inc(ro.Price.PricingVersion+":"+ro.Price.Currency, ro.Price.Amount)
 	stats.reasonFailedSum.Inc("gateway:"+ro.Price.Currency, ro.Price.Amount)
-	return false
+	return ""
 }
 
 func newChargeStats(totalOrders int64) chargeStats {
@@ -429,6 +446,11 @@ type chargeStats struct {
 
 func handleNonRetryableError(ctx context.Context, hub *sentry.Hub, stats *chargeStats, terminal string,
 	price *pricing.ChargePrice, payment *repo.Payment, err error) bool {
+	if errors.Is(err, pelecard.ErrOutcomeUnknown) {
+		// It may have been charged: the other terminal could take the money twice.
+		recordOutcomeUnknown(ctx, hub, stats, terminal, price, err)
+		return true
+	}
 	if errors.Is(err, common.ErrPrePayment) {
 		utils.LogFor(ctx).Error("Pre-payment error",
 			slog.String("terminal", terminal),
@@ -461,6 +483,15 @@ func handleNonRetryableError(ctx context.Context, hub *sentry.Hub, stats *charge
 		return true
 	}
 	return false
+}
+
+// stopReason names why an order's failure counts towards stopping the run, or
+// "" if it does not: a failure every other order would meet too.
+func stopReason(err error) string {
+	if errors.Is(err, pelecard.ErrOutcomeUnknown) {
+		return stopReasonOutcomeUnknown
+	}
+	return credentialFailureReason(err)
 }
 
 // credentialFailureReason names the counter key for an error no terminal can
@@ -519,10 +550,21 @@ func recordPostPaymentError(ctx context.Context, hub *sentry.Hub, stats *chargeS
 
 // recordOutcomeUnknown counts an order held charge_pending. Its amount is
 // neither collected nor failed until billing reconcile-pending settles it.
+//
+// One whose hold could not be written is still torenew, so a re-run of billing
+// would charge it again and reconcile-pending never sees it. It gets its own
+// Sentry error type, outcome_unknown_not_held, to alert on by itself.
 func recordOutcomeUnknown(ctx context.Context, hub *sentry.Hub, stats *chargeStats, terminal string,
 	price *pricing.ChargePrice, err error) {
 	stats.errorCount.Inc("outcome_unknown", 1)
 	stats.reasonFailedSum.Inc("outcome_unknown:"+price.Currency, price.Amount)
+	if errors.Is(err, errChargeNotHeld) {
+		stats.errorCount.Inc("outcome_unknown_not_held", 1)
+		captureError(hub, terminal, "outcome_unknown_not_held", err)
+		utils.LogFor(ctx).Error("charge outcome unknown and the order could not be held; "+
+			"take it out of torenew by hand before any re-run of billing", slog.String("terminal", terminal))
+		return
+	}
 	captureError(hub, terminal, "outcome_unknown", err)
 	utils.LogFor(ctx).Warn("charge outcome unknown; order held for billing reconcile-pending",
 		slog.String("terminal", terminal))

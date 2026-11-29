@@ -125,6 +125,19 @@ func TestGetChargeStatus_NotFoundAndFailures(t *testing.T) {
 	_, err := chargeClient(srv.URL).GetChargeStatus(context.Background(), "ord-5", "m-7t")
 	require.ErrorIs(t, err, ErrPaymentNotFound)
 
+	// A 404 that is not external_payments' own answer — the route missing
+	// before b055060, or a proxy page — says nothing about the charge.
+	for name, body := range map[string]string{
+		"gin's plain page": "404 page not found",
+		"another json":     `{"message":"not found"}`,
+	} {
+		bare := httptest.NewServer(reply(http.StatusNotFound, body))
+		t.Cleanup(bare.Close)
+		_, err = chargeClient(bare.URL).GetChargeStatus(context.Background(), "ord-5", "m-7t")
+		require.Error(t, err, name)
+		assert.False(t, errors.Is(err, ErrPaymentNotFound), name)
+	}
+
 	srv500 := httptest.NewServer(reply(http.StatusInternalServerError, ""))
 	t.Cleanup(srv500.Close)
 	status, err := chargeClient(srv500.URL).GetChargeStatus(context.Background(), "ord-5", "m-7t")

@@ -197,6 +197,12 @@ func runBillingReconcilePending(cmd *cobra.Command, args []string) {
 	if result.Errors > 0 {
 		sentry.CaptureMessage(fmt.Sprintf("billing reconcile-pending: %d of %d could not be settled", result.Errors, result.Checked))
 	}
+	// Still new or in-process at external_payments past --older-than: its own
+	// reconciliation has not settled them, and they stay out of billing until
+	// it does. Alerted so a hold does not sit unnoticed for weeks.
+	if result.Unsettled > 0 {
+		sentry.CaptureMessage(fmt.Sprintf("billing reconcile-pending: %d of %d still held, not settled at external_payments", result.Unsettled, result.Checked))
+	}
 }
 
 func runBillingReconcile(cmd *cobra.Command, args []string) {

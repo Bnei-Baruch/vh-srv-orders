@@ -39,6 +39,10 @@ var ErrOutcomeUnknown = errors.New("charge outcome unknown")
 // in-process for its own reconciliation.
 const chargeStatusPending = "pending"
 
+// chargeStatusError is the status of external_payments' own error answers
+// (utils.ErrorJson), as opposed to a bare error page from a router or proxy.
+const chargeStatusError = "error"
+
 type PelecardAPI interface {
 	FetchMuhlafim(ctx context.Context, startDate, endDate string) (map[string]MuhlafimEntry, error)
 	ChargeByToken(ctx context.Context, request *ChargeRequest, terminal Terminal) (map[string]interface{}, error)

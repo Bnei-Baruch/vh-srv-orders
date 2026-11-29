@@ -37,7 +37,12 @@ func expectUnknownCharge(mockRepo *mocks.MockOrdersRepository, mockExecutor *pel
 		mock.Anything, mock.Anything, terminal.PMX).Return(pending, nil).Once()
 	mockExecutor.EXPECT().Execute(mock.Anything, mock.Anything, terminal, orderID).
 		Return(map[string]interface{}{"status": "pending"}, errUnknownCharge).Once()
-	mockRepo.EXPECT().MarkRenewalChargePending(mock.Anything, orderID).Return(markErr).Once()
+	// A failed mark is retried once before the order is reported not held.
+	calls := 1
+	if markErr != nil {
+		calls = 2
+	}
+	mockRepo.EXPECT().MarkRenewalChargePending(mock.Anything, orderID).Return(markErr).Times(calls)
 }
 
 // The token charge's outcome is unknown: the EMV leg must not run, since the
@@ -49,10 +54,10 @@ func TestProcessWithRecovery_TokenOutcomeUnknown_HeldWithoutEMV(t *testing.T) {
 	// No EMV expectations: a CreateRenewalPayment or Execute on EMV fails the test.
 
 	stats := newChargeStats(1)
-	credential := service.processWithRecovery(context.Background(), 0,
+	reason := service.processWithRecovery(context.Background(), 0,
 		resolvedOrder{OrderID: 100, Data: testRenewalData(), Price: testV1Price()}, &stats)
 
-	assert.False(t, credential)
+	assert.Equal(t, stopReasonOutcomeUnknown, reason, "counts towards stopping the run")
 	assert.Equal(t, int64(1), stats.errorCount.Get("outcome_unknown"))
 	assert.Equal(t, 20.0, stats.reasonFailedSum.Get("outcome_unknown:"+common.CurrencyUSD))
 	assert.Zero(t, stats.successCount.Get(pelecard.TokenTerminal.Name)+stats.successCount.Get(pelecard.EMVTerminal.Name))
@@ -86,6 +91,29 @@ func TestProcessWithRecovery_OutcomeUnknownNotHeld_StillNoEMV(t *testing.T) {
 		resolvedOrder{OrderID: 100, Data: testRenewalData(), Price: testV1Price()}, &stats)
 
 	assert.Equal(t, int64(1), stats.errorCount.Get("outcome_unknown"))
+	assert.Equal(t, int64(1), stats.errorCount.Get("outcome_unknown_not_held"),
+		"counted apart, so it alerts on its own")
+}
+
+// One failed mark is retried: the second write holds the order, and it is not
+// reported as not held.
+func TestProcessOrder_OutcomeUnknown_RetriesTheHoldOnce(t *testing.T) {
+	mockRepo := mocks.NewMockOrdersRepository(t)
+	mockExecutor := pelecardmock.NewMockChargeExecutor(t)
+	pending := &repo.Payment{ID: 1002, OrderID: null.IntFrom(100),
+		PaymentStatus: null.StringFrom(common.PaymentStatusPending), ParamX: null.StringFrom("m-1002t")}
+	mockRepo.EXPECT().CreateRenewalPayment(mock.Anything, mock.Anything, mock.Anything, mock.Anything,
+		mock.Anything, mock.Anything, pelecard.TokenTerminal.PMX).Return(pending, nil).Once()
+	mockExecutor.EXPECT().Execute(mock.Anything, mock.Anything, pelecard.TokenTerminal, uint(100)).
+		Return(nil, errUnknownCharge).Once()
+	mockRepo.EXPECT().MarkRenewalChargePending(mock.Anything, uint(100)).Return(errors.New("blip")).Once()
+	mockRepo.EXPECT().MarkRenewalChargePending(mock.Anything, uint(100)).Return(nil).Once()
+
+	_, err := processOrder(context.Background(), mockRepo, &events.NoopEmitter{}, mockExecutor,
+		testRenewalData(), testV1Price(), pelecard.TokenTerminal)
+
+	require.ErrorIs(t, err, pelecard.ErrOutcomeUnknown)
+	assert.NotErrorIs(t, err, errChargeNotHeld)
 }
 
 // processOrder hands the unknown outcome back wrapped, with the payment left
@@ -135,7 +163,8 @@ func TestReconcilePendingCharges_ValidIsCharged(t *testing.T) {
 	expectHeld(mockRepo)
 	mockPelecard.EXPECT().GetChargeStatus(mock.Anything, "ord-100", "m-7t").Return("valid", nil).Once()
 	mockRepo.EXPECT().FinalizeRenewal(mock.Anything, uint(100), mock.MatchedBy(func(p *repo.Payment) bool {
-		return p.ID == 7 && p.Success.String == "1" && p.PaymentStatus.String == common.PaymentStatusSuccess
+		return p.ID == 7 && p.Success.String == "1" && p.PaymentStatus.String == common.PaymentStatusSuccess &&
+			p.Terminal.String == pelecard.TokenTerminal.Name
 	})).Return(nil).Once()
 
 	result, err := service.ReconcilePendingCharges(context.Background(), 30*time.Minute, false)
@@ -168,7 +197,7 @@ func TestReconcilePendingCharges_NotChargedFails(t *testing.T) {
 			result, err := service.ReconcilePendingCharges(context.Background(), 30*time.Minute, false)
 
 			require.NoError(t, err)
-			assert.Equal(t, ReconcilePendingResult{Checked: 1, NotCharge: 1}, result)
+			assert.Equal(t, ReconcilePendingResult{Checked: 1, NotCharged: 1}, result)
 		})
 	}
 }
@@ -208,6 +237,22 @@ func TestReconcilePendingCharges_LookupFailureWritesNothing(t *testing.T) {
 
 	require.NoError(t, err)
 	assert.Equal(t, ReconcilePendingResult{Checked: 2, Charged: 1, Errors: 1}, result)
+}
+
+// A payment already settled (an overlapping run, or by hand) is not asked
+// about or written again: no status call, no FinalizeRenewal.
+func TestReconcilePendingCharges_PaymentNoLongerPendingIsLeftAlone(t *testing.T) {
+	service, mockRepo, _ := newReconcileService(t)
+	mockRepo.EXPECT().GetChargePendingRenewals(mock.Anything, mock.Anything).
+		Return([]repo.PendingCharge{{OrderID: 100, PaymentID: 7}}, nil).Once()
+	settled := heldPayment()
+	settled.PaymentStatus = null.StringFrom(common.PaymentStatusFailed)
+	mockRepo.EXPECT().GetPaymentByID(mock.Anything, 7).Return(settled, nil).Once()
+
+	result, err := service.ReconcilePendingCharges(context.Background(), 30*time.Minute, false)
+
+	require.NoError(t, err)
+	assert.Equal(t, ReconcilePendingResult{Checked: 1, Errors: 1}, result)
 }
 
 // With dryRun the outcome is reported and nothing is written.

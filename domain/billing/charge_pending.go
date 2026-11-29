@@ -25,11 +25,11 @@ const (
 
 // ReconcilePendingResult counts what one reconcile-pending run did.
 type ReconcilePendingResult struct {
-	Checked   int
-	Charged   int
-	NotCharge int
-	Unsettled int
-	Errors    int
+	Checked    int
+	Charged    int
+	NotCharged int
+	Unsettled  int
+	Errors     int
 }
 
 // ReconcilePendingCharges settles the renewals held charge_pending: charges that
@@ -63,14 +63,14 @@ func (s *BillingService) ReconcilePendingCharges(ctx context.Context, olderThan 
 			result.Charged++
 			log.Info("reconcile-pending: charged", slog.Bool("dry_run", dryRun))
 		default:
-			result.NotCharge++
+			result.NotCharged++
 			log.Info("reconcile-pending: not charged", slog.Bool("dry_run", dryRun))
 		}
 	}
 
 	utils.LogFor(ctx).Info("reconcile-pending completed",
 		slog.Int("checked", result.Checked), slog.Int("charged", result.Charged),
-		slog.Int("not_charged", result.NotCharge), slog.Int("unsettled", result.Unsettled),
+		slog.Int("not_charged", result.NotCharged), slog.Int("unsettled", result.Unsettled),
 		slog.Int("errors", result.Errors), slog.Bool("dry_run", dryRun))
 	return result, nil
 }
@@ -81,6 +81,11 @@ func (s *BillingService) settlePendingCharge(ctx context.Context, orderID uint, 
 	payment, err := s.repo.GetPaymentByID(ctx, paymentID)
 	if err != nil {
 		return false, false, fmt.Errorf("GetPaymentByID: %w", err)
+	}
+	// Settled already, by an overlapping run or by hand. FinalizeRenewal
+	// refuses it too, under a row lock; this only spares the status call.
+	if payment.PaymentStatus.String != common.PaymentStatusPending {
+		return false, false, fmt.Errorf("payment is %q, not pending", payment.PaymentStatus.String)
 	}
 
 	status, err := s.pelecardClient.GetChargeStatus(ctx, payment.Ordkey.String, payment.ParamX.String)
@@ -96,7 +101,7 @@ func (s *BillingService) settlePendingCharge(ctx context.Context, orderID uint, 
 	case chargeRequestValid:
 		charged = true
 	case chargeRequestInvalid, chargeRequestCancel, chargeRequestError:
-		charged = false
+		// Not charged: charged stays false.
 	default:
 		return false, false, nil
 	}
@@ -104,6 +109,10 @@ func (s *BillingService) settlePendingCharge(ctx context.Context, orderID uint, 
 		return charged, true, nil
 	}
 
+	// The reference ends with the PMX of the terminal it was charged on, as
+	// CreateRenewalPayment built it.
+	reference := payment.ParamX.String
+	payment.Terminal = null.StringFrom(pelecard.TerminalByPMX(reference[max(len(reference)-1, 0):]).Name)
 	if charged {
 		payment.PaymentStatus = null.StringFrom(common.PaymentStatusSuccess)
 		payment.Success = null.StringFrom("1")

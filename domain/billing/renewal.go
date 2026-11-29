@@ -136,6 +136,10 @@ func processOrder(
 	return payment, nil
 }
 
+// errChargeNotHeld: a charge with no known outcome whose order could not be
+// taken out of torenew. Always wrapped with pelecard.ErrOutcomeUnknown.
+var errChargeNotHeld = errors.New("charge with no known outcome not held")
+
 // holdChargePending leaves a charge with no known outcome as it is: the payment
 // stays pending and the order leaves torenew, so neither the EMV fallback nor a
 // re-run of billing charges it again. billing reconcile-pending settles it once
@@ -151,10 +155,15 @@ func holdChargePending(ctx context.Context, ordersRepo repo.OrdersRepository, da
 		slog.String("terminal", terminal.Name),
 		slog.Any("err", payErr),
 	}
-	if err := ordersRepo.MarkRenewalChargePending(ctx, uint(data.Order.ID)); err != nil {
+	err := ordersRepo.MarkRenewalChargePending(ctx, uint(data.Order.ID))
+	if err != nil {
+		// One retry: an order left torenew is charged again by a re-run.
+		err = ordersRepo.MarkRenewalChargePending(ctx, uint(data.Order.ID))
+	}
+	if err != nil {
 		// Still torenew: a re-run of billing would charge this order again.
 		utils.LogFor(ctx).Error("CHARGE_OUTCOME_UNKNOWN_NOT_HELD", append(attrs, slog.Any("flag_err", err))...)
-		return fmt.Errorf("MarkRenewalChargePending: %w (after %w)", err, payErr)
+		return fmt.Errorf("%w: MarkRenewalChargePending: %w (after %w)", errChargeNotHeld, err, payErr)
 	}
 	utils.LogFor(ctx).Warn("CHARGE_OUTCOME_UNKNOWN", attrs...)
 	return payErr

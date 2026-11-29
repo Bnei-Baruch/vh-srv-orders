@@ -27,9 +27,10 @@ type Terminal struct {
 	ChargeURL string `json:"-"`
 }
 
-// The /vh charge routes, like the page routes in api.go: they require a key
-// and run the same handlers as the shared /token/charge and /emv/charge, which
-// still accept anonymous callers and are to be closed once nothing uses them.
+// The /vh charge routes, like the page routes in api.go: they run the same
+// handlers as the shared /token/charge and /emv/charge. Every one of them
+// requires a caller (the shared ones since external_payments 5582515); the
+// shared ones are to be closed once nothing uses them.
 var TokenTerminal = Terminal{Name: "token", PMX: "t", ChargeURL: EXTERNAL_PAYMENTS_BASE_URL + "/vh/token/charge"}
 var EMVTerminal = Terminal{Name: "emv", PMX: "e", ChargeURL: EXTERNAL_PAYMENTS_BASE_URL + "/vh/emv/charge"}
 

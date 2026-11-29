@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/volatiletech/null/v9"
 
 	"github.com/Bnei-Baruch/vh-srv-orders/common"
@@ -120,6 +121,11 @@ func (o *OrdersDB) FinalizeRenewal(ctx context.Context, orderID uint, payment *P
 	}
 	defer tx.Rollback(ctx)
 
+	paidAt, err := lockPendingPayment(ctx, tx, payment.ID)
+	if err != nil {
+		return fmt.Errorf("%w: %w", common.ErrPostPayment, err)
+	}
+
 	if payment.Success.String == "1" {
 		if _, err := tx.Exec(ctx, `UPDATE orders SET "Flag"=$1, updated_at=$2 WHERE id = $3`,
 			common.OrderFlagRenewed, time.Now(), orderID); err != nil {
@@ -134,7 +140,7 @@ func (o *OrdersDB) FinalizeRenewal(ctx context.Context, orderID uint, payment *P
 	now := time.Now()
 	if payment.Success.String == "1" {
 		_, err = tx.Exec(ctx, `UPDATE orders SET "Status"=$1, "PaymentDate"=$2, updated_at=$3 WHERE id = $4`,
-			common.OrderStatusPaid, now, now, payment.OrderID.Int)
+			common.OrderStatusPaid, paidAt, now, payment.OrderID.Int)
 	} else {
 		// A charge_pending order settled as not charged goes back to torenew, so
 		// a re-run of billing tries it again like any other declined order.
@@ -148,6 +154,30 @@ func (o *OrdersDB) FinalizeRenewal(ctx context.Context, orderID uint, payment *P
 	}
 
 	return tx.Commit(ctx)
+}
+
+// lockPendingPayment locks the payment row for the rest of tx and returns when
+// the payment was created, which is when its charge was made. A payment that is
+// no longer pending was finalized already, by an overlapping run or by hand, and
+// is not written again: ErrPaymentNotPending.
+//
+// The creation time, not now, is the order's PaymentDate: a held charge settled
+// days later, or in the next month, was still paid for the month it was charged
+// in, and FlagOrdersToRenew reads the month off PaymentDate.
+func lockPendingPayment(ctx context.Context, tx pgx.Tx, paymentID int) (time.Time, error) {
+	var status null.String
+	var createdAt null.Time
+	if err := tx.QueryRow(ctx, `SELECT "PaymentStatus", created_at FROM payments WHERE id = $1 FOR UPDATE`,
+		paymentID).Scan(&status, &createdAt); err != nil {
+		return time.Time{}, fmt.Errorf("lock payment %d: %w", paymentID, err)
+	}
+	if status.String != common.PaymentStatusPending {
+		return time.Time{}, fmt.Errorf("%w: payment %d is %q", common.ErrPaymentNotPending, paymentID, status.String)
+	}
+	if !createdAt.Valid {
+		return time.Now(), nil
+	}
+	return createdAt.Time, nil
 }
 
 // MarkRenewalChargePending takes an order out of torenew after a charge whose

@@ -116,20 +116,24 @@ func (c *Client) GetChargeStatus(ctx context.Context, userKey, reference string)
 		return "", err
 	}
 
-	switch {
-	case resp.StatusCode() == http.StatusUnauthorized, resp.StatusCode() == http.StatusForbidden:
-		return "", fmt.Errorf("%w: charge status (%d)", ErrUnauthorized, resp.StatusCode())
-	case resp.StatusCode() == http.StatusNotFound:
+	// "No such request" is read as "not charged", so only external_payments' own
+	// answer means it: a JSON {"status":"error"} with a 404. A bare 404 is a
+	// route that is not there (external_payments before b055060) or a proxy, and
+	// tells nothing about the charge.
+	var body struct {
+		Status string `json:"status"`
+	}
+	bodyErr := json.Unmarshal(resp.Body(), &body)
+	switch code := resp.StatusCode(); {
+	case code == http.StatusUnauthorized, code == http.StatusForbidden:
+		return "", fmt.Errorf("%w: charge status (%d)", ErrUnauthorized, code)
+	case code == http.StatusNotFound && bodyErr == nil && body.Status == chargeStatusError:
 		return "", ErrPaymentNotFound
 	case resp.IsError():
 		return "", utils.RespStatusError(resp, "external charge status error")
 	}
-
-	var body struct {
-		Status string `json:"status"`
-	}
-	if err := json.Unmarshal(resp.Body(), &body); err != nil {
-		return "", fmt.Errorf("failed to unmarshal external charge status: %w", err)
+	if bodyErr != nil {
+		return "", fmt.Errorf("failed to unmarshal external charge status: %w", bodyErr)
 	}
 	if body.Status == "" {
 		return "", fmt.Errorf("external charge status: empty status")

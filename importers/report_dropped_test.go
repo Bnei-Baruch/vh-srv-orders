@@ -1,6 +1,7 @@
 package importers
 
 import (
+	"context"
 	"testing"
 	"time"
 
@@ -14,9 +15,11 @@ type captureTransport struct {
 	events []*sentry.Event
 }
 
-func (t *captureTransport) Configure(sentry.ClientOptions) {}
-func (t *captureTransport) SendEvent(e *sentry.Event)      { t.events = append(t.events, e) }
-func (t *captureTransport) Flush(time.Duration) bool       { return true }
+func (t *captureTransport) Configure(sentry.ClientOptions)        {}
+func (t *captureTransport) SendEvent(e *sentry.Event)             { t.events = append(t.events, e) }
+func (t *captureTransport) Flush(time.Duration) bool              { return true }
+func (t *captureTransport) FlushWithContext(context.Context) bool { return true }
+func (t *captureTransport) Close()                                {}
 
 func withCapturedSentry(t *testing.T) *captureTransport {
 	t.Helper()

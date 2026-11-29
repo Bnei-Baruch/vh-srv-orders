@@ -12,16 +12,25 @@ import (
 	"strings"
 	"time"
 
+	"github.com/aarondl/null/v9"
 	"github.com/getsentry/sentry-go"
 	"github.com/gin-gonic/gin"
 	"github.com/jackc/pgx/v5"
-	"github.com/volatiletech/null/v9"
 
 	"github.com/Bnei-Baruch/vh-srv-orders/common"
 	"github.com/Bnei-Baruch/vh-srv-orders/pkg/pelecard"
 	"github.com/Bnei-Baruch/vh-srv-orders/pkg/utils"
 	"github.com/Bnei-Baruch/vh-srv-orders/repo"
 )
+
+// paymentCallContext keeps the request's values but not its cancellation:
+// checkout may already be opening the page (and order-and-pay has already
+// written payment rows), so a caller going away must not abandon the call.
+// OpenPage's client timeout bounds it instead. Same convention as the renewal
+// path.
+func paymentCallContext(c *gin.Context) context.Context {
+	return context.WithoutCancel(c.Request.Context())
+}
 
 func (o *OrdersAPI) handleTransactionGetByID(c *gin.Context) {
 
@@ -212,7 +221,7 @@ func (o *OrdersAPI) handleTransactionOrderAndPay(c *gin.Context) {
 		return
 	}
 
-	resp, err := o.pages.OpenPage(c.Request.Context(), page, payload)
+	resp, err := o.pages.OpenPage(paymentCallContext(c), page, payload)
 	if err != nil {
 		reportPageFailure(c, page, err)
 		c.JSON(http.StatusOK, gin.H{"url": errorurl})
@@ -331,7 +340,7 @@ func (o *OrdersAPI) handleTransactionNewToken(c *gin.Context) {
 		return
 	}
 
-	resp, err := o.pages.OpenPage(c.Request.Context(), pelecard.PageEmvNewToken, payload)
+	resp, err := o.pages.OpenPage(paymentCallContext(c), pelecard.PageEmvNewToken, payload)
 	if err != nil {
 		reportPageFailure(c, pelecard.PageEmvNewToken, err)
 		c.JSON(http.StatusOK, gin.H{"url": req.ErrorURL})
@@ -479,7 +488,7 @@ func (o *OrdersAPI) handleTransactionPaid(c *gin.Context) {
 		utils.LogFor(c.Request.Context()).Warn("user_key is empty", slog.String("additional_details_param_x", rp.ParamX.String))
 		hub := utils.SentryFor(c.Request.Context())
 		hub.WithScope(func(scope *sentry.Scope) {
-			scope.SetExtra("additional_details_param_x", rp.ParamX.String)
+			scope.SetContext("transaction", sentry.Context{"additional_details_param_x": rp.ParamX.String})
 			hub.CaptureMessage("OrdersAPI.handleTransactionPaid user_key is empty")
 		})
 		c.JSON(http.StatusBadRequest, gin.H{"error": "No order id provided in UserKey"})

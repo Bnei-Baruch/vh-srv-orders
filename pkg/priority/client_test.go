@@ -1321,3 +1321,22 @@ func TestCustomerIDQuoteIsEscapedInKeyPaths(t *testing.T) {
 	_, _ = client.GetAccountReceivables(context.Background(), "O'K")
 	assert.Equal(t, []string{"/CUSTOMERS('O''K')", "/ACCOUNTS_RECEIVABLE('O''K')/ACCFNCITEMS2_SUBFORM"}, paths)
 }
+
+// A ?, #, / or % in the id stays inside the key: it reaches the server as
+// part of the path, not as a query, a fragment or another path segment.
+func TestCustomerIDURLCharactersStayInTheKey(t *testing.T) {
+	var paths, queries []string
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		paths = append(paths, r.URL.Path)
+		queries = append(queries, r.URL.RawQuery)
+		w.Header().Set("Content-Type", "application/json")
+		w.Write([]byte(`{}`))
+	}))
+	defer server.Close()
+
+	client := newTestClient(server.URL)
+	_, _ = client.GetCustomerByID(context.Background(), "a?b#c/d%e")
+	_, _ = client.GetAccountReceivables(context.Background(), "a?b#c/d%e")
+	assert.Equal(t, []string{"/CUSTOMERS('a?b#c/d%e')", "/ACCOUNTS_RECEIVABLE('a?b#c/d%e')/ACCFNCITEMS2_SUBFORM"}, paths)
+	assert.Equal(t, []string{"", ""}, queries)
+}

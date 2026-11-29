@@ -35,11 +35,7 @@ func (o *OrdersAPI) handleOperationCreate(c *gin.Context) {
 	ID, dbErr := o.repo.PerformOperation(c.Request.Context(), opr)
 
 	if dbErr != nil {
-		if errors.Is(dbErr, common.ErrAccountKeyTaken) {
-			c.JSON(http.StatusConflict, gin.H{"error": common.ErrAccountKeyTaken.Error()})
-			return
-		}
-		if errors.Is(dbErr, common.ErrOperationNoAccount) {
+		if errors.Is(dbErr, common.ErrAccountKeyTaken) || errors.Is(dbErr, common.ErrOperationNoAccount) {
 			c.JSON(http.StatusConflict, gin.H{"error": dbErr.Error()})
 			return
 		}

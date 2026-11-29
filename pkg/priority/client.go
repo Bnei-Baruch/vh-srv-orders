@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"net/url"
 	"slices"
 	"strings"
 	"time"
@@ -110,7 +111,7 @@ func (c *Client) GetCustomersByEmail(ctx context.Context, email string) ([]Custo
 // GetCustomerByID fetches a single customer from Priority ERP by CUSTNAME (customer code).
 // Returns (nil, nil) on 404.
 func (c *Client) GetCustomerByID(ctx context.Context, customerID string) (*Customer, error) {
-	path := "CUSTOMERS(" + odataString(customerID) + ")"
+	path := "CUSTOMERS(" + odataKey(customerID) + ")"
 
 	req := c.client.NewRequest()
 	req.SetContext(ctx)
@@ -158,7 +159,7 @@ func (c *Client) GetActiveCustomersByEmail(ctx context.Context, email string) ([
 // The API path is: /ACCOUNTS_RECEIVABLE('{customerID}')/ACCFNCITEMS2_SUBFORM
 func (c *Client) GetAccountReceivables(ctx context.Context, customerID string) ([]AccountReceivableItem, error) {
 	// Build the API path with the customer ID
-	path := "ACCOUNTS_RECEIVABLE(" + odataString(customerID) + ")/ACCFNCITEMS2_SUBFORM"
+	path := "ACCOUNTS_RECEIVABLE(" + odataKey(customerID) + ")/ACCFNCITEMS2_SUBFORM"
 
 	req := c.client.NewRequest()
 	req.SetContext(ctx)
@@ -249,6 +250,13 @@ func buildOrFilter(field string, values []string) string {
 // odataString quotes v as an OData string literal; a quote inside is doubled.
 func odataString(v string) string {
 	return "'" + strings.ReplaceAll(v, "'", "''") + "'"
+}
+
+// odataKey is odataString for a key in the URL path: a ?, #, / or % in the id
+// is percent-encoded so it cannot change the request. The quotes stay as they
+// are, as Priority has always been sent them.
+func odataKey(v string) string {
+	return strings.ReplaceAll(url.PathEscape(odataString(v)), "%27", "'")
 }
 
 // chunkStrings splits values into slices of at most size elements.

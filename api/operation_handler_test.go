@@ -8,6 +8,8 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/Bnei-Baruch/vh-srv-orders/common"
 )
 
 // The test helper sends no JSON content type, so c.Bind reads form values;
@@ -58,7 +60,7 @@ func Test_operation_rename_without_matching_account_is_409(t *testing.T) {
 	rename := url.Values{"type": {"email_update"}, "new_keycloak_id": {USER_KEY},
 		"new_email": {"new@test.test"}, "old_email": {"typo@test.test"}}
 	got := do(t, a, "POST", operationPath("/v2/operation/", rename), nil, http.StatusConflict, DoOptions{isRoot: true})
-	assert.Equal(t, "no account matches this email and keycloak id", got["error"])
+	assert.Contains(t, got["error"], common.ErrOperationNoAccount.Error())
 
 	var traces int
 	require.NoError(t, a.testPool(t).QueryRow(context.Background(), `SELECT count(*) FROM operation_trace`).Scan(&traces))

@@ -13,43 +13,39 @@ import (
 // sqlQuery is one parameterized statement. operation_trace keeps them as a
 // record of what ran; a revert never runs SQL read back from the table.
 type sqlQuery struct {
-	SQL  string   `json:"sql"`
-	Args []string `json:"args"`
+	SQL  string `json:"sql"`
+	Args []any  `json:"args"`
 
 	// oneRow: the statement must update exactly one row, or the whole
 	// operation is refused.
 	oneRow bool
 }
 
-func (q sqlQuery) args() []any {
-	args := make([]any, len(q.Args))
-	for i, a := range q.Args {
-		args[i] = a
-	}
-	return args
-}
-
 // renameStatements moves fromEmail to toEmail. With fromKc set, the account
 // and every row keyed by it also move from fromKc to toKc. Without it, only
 // the email of toKc's account changes. A revert is the same call with the
 // sides swapped.
+//
+// A revert is not exact: it moves every orders, payments and payments_pelecard
+// row on the key, including rows created under it after the rename. Rename
+// A→B, the member pays under B, revert: that payment moves to A.
 func renameStatements(fromEmail, toEmail string, fromKc *string, toKc string) []sqlQuery {
 	var q []sqlQuery
 	if fromKc == nil {
 		q = append(q, sqlQuery{SQL: `UPDATE accounts SET "Email" = $1 WHERE "Email" = $2 AND "UserKey" = $3`,
-			Args: []string{toEmail, fromEmail, toKc}, oneRow: true})
+			Args: []any{toEmail, fromEmail, toKc}, oneRow: true})
 	} else {
 		q = append(q,
 			sqlQuery{SQL: `UPDATE accounts SET "Email" = $1, "UserKey" = $2 WHERE "Email" = $3 AND "UserKey" = $4`,
-				Args: []string{toEmail, toKc, fromEmail, *fromKc}, oneRow: true},
-			sqlQuery{SQL: `UPDATE orders SET userkey = $1 WHERE userkey = $2`, Args: []string{toKc, *fromKc}},
-			sqlQuery{SQL: `UPDATE payments_pelecard SET ord_key = $1 WHERE ord_key = $2`, Args: []string{toKc, *fromKc}},
-			sqlQuery{SQL: `UPDATE payments SET "Ordkey" = $1 WHERE "Ordkey" = $2`, Args: []string{toKc, *fromKc}},
+				Args: []any{toEmail, toKc, fromEmail, *fromKc}, oneRow: true},
+			sqlQuery{SQL: `UPDATE orders SET userkey = $1 WHERE userkey = $2`, Args: []any{toKc, *fromKc}},
+			sqlQuery{SQL: `UPDATE payments_pelecard SET ord_key = $1 WHERE ord_key = $2`, Args: []any{toKc, *fromKc}},
+			sqlQuery{SQL: `UPDATE payments SET "Ordkey" = $1 WHERE "Ordkey" = $2`, Args: []any{toKc, *fromKc}},
 		)
 	}
 	return append(q,
-		sqlQuery{SQL: `UPDATE specials SET email = $1 WHERE email = $2`, Args: []string{toEmail, fromEmail}},
-		sqlQuery{SQL: `UPDATE specials_sep2021 SET email = $1 WHERE email = $2`, Args: []string{toEmail, fromEmail}},
+		sqlQuery{SQL: `UPDATE specials SET email = $1 WHERE email = $2`, Args: []any{toEmail, fromEmail}},
+		sqlQuery{SQL: `UPDATE specials_sep2021 SET email = $1 WHERE email = $2`, Args: []any{toEmail, fromEmail}},
 	)
 }
 
@@ -67,7 +63,7 @@ func revertStatements(in emailInput) []sqlQuery {
 func execStatements(ctx context.Context, tx pgx.Tx, qs []sqlQuery) ([]string, error) {
 	logs := []string{}
 	for _, q := range qs {
-		res, err := tx.Exec(ctx, q.SQL, q.args()...)
+		res, err := tx.Exec(ctx, q.SQL, q.Args...)
 		if err != nil {
 			return nil, err
 		}
@@ -113,9 +109,6 @@ func (o *OrdersDB) PerformOperation(ctx context.Context, req OperationReq) (int,
 		// The new key already has an account: that is a merge, not a rename.
 		if isKeyTaken(err) {
 			return 0, fmt.Errorf("new keycloak id: %w; merge the accounts instead", common.ErrAccountKeyTaken)
-		}
-		if errors.Is(err, common.ErrOperationNoAccount) {
-			return 0, err
 		}
 		return 0, fmt.Errorf("problem updating users: %w", err)
 	}
@@ -170,9 +163,6 @@ func (o *OrdersDB) RevertOperation(ctx context.Context, newEmail string, oldEmai
 		// The old key has an account again (e.g. a login since the rename).
 		if isKeyTaken(err) {
 			return fmt.Errorf("old keycloak id: %w; merge the accounts instead", common.ErrAccountKeyTaken)
-		}
-		if errors.Is(err, common.ErrOperationNoAccount) {
-			return err
 		}
 		return fmt.Errorf("problem reverting operation: %w", err)
 	}

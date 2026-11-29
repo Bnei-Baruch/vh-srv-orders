@@ -497,8 +497,9 @@ type stubConsumeCtx struct {
 	drains, stops atomic.Int64
 }
 
-func (c *stubConsumeCtx) Drain() { c.drains.Add(1) }
-func (c *stubConsumeCtx) Stop()  { c.stops.Add(1) }
+func (c *stubConsumeCtx) Drain()                  { c.drains.Add(1) }
+func (c *stubConsumeCtx) Stop()                   { c.stops.Add(1) }
+func (c *stubConsumeCtx) Closed() <-chan struct{} { return nil }
 
 var _ jetstream.ConsumeContext = (*stubConsumeCtx)(nil)
 

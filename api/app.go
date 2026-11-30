@@ -304,8 +304,8 @@ func (a *App) initHealth() {
 }
 
 func (a *App) Run() {
-	if err := a.gEngine.Run(":" + common.Config.Port); err != nil {
-		utils.LogFatal("gin.Run", slog.Any("err", err))
+	if err := newServer(":"+common.Config.Port, a.gEngine).ListenAndServe(); err != nil {
+		utils.LogFatal("http.ListenAndServe", slog.Any("err", err))
 	}
 }
 

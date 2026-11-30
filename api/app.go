@@ -117,7 +117,14 @@ func (a *App) initGinEngine() {
 		utils.LogFatal("middleware.NewFailoverOIDCTokenVerifier", slog.Any("err", err))
 	}
 
-	// middleware
+	a.useMiddleware()
+	a.initRoutes(middleware.Authentication(tokenVerifier))
+}
+
+// useMiddleware installs what every request passes through. Split from
+// initGinEngine so the router snapshot test runs the same chain without
+// reaching Keycloak for a token verifier.
+func (a *App) useMiddleware() {
 	a.gEngine.Use(
 		middleware.Logging(),
 		middleware.Recovery(),
@@ -138,8 +145,6 @@ func (a *App) initGinEngine() {
 		middleware.EventsBuilder(),
 		middleware.TokenSource(),
 	)
-
-	a.initRoutes(middleware.Authentication(tokenVerifier))
 }
 
 // initRoutes registers the public routes, then auth, then everything else. A

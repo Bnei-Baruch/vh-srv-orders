@@ -21,6 +21,11 @@ const memberOrderSQL = `SELECT 1 FROM orders m WHERE m."Type" = '` + common.Orde
 	`' AND m."Status" IN ('` + common.OrderStatusPaid + `', '` + common.OrderStatusNoSuccess +
 	`') AND m.deleted_at IS NULL`
 
+// unsettledChargeSQL matches a pending payment of order s: its card may have
+// been charged (charge_success_db_fail), so it waits for billing reconcile.
+const unsettledChargeSQL = `SELECT 1 FROM payments p WHERE p."OrderID" = s.id AND p."PaymentStatus" = '` +
+	common.PaymentStatusPending + `'`
+
 // courseRedemptionSQL matches the member's redemption of the coupon whose
 // charge day is order s's starting date, while pricing would still apply it:
 // without it the charge would be at full price.
@@ -73,7 +78,8 @@ func (o *OrdersDB) CreateScheduledOrder(ctx context.Context, req RequestOrder) (
 
 // rescheduleOpenOrder moves the user's open scheduled order to chargeOn, so a
 // leftover from an earlier course is not charged on that course's day. A card
-// checked against another day is dropped, so the page saves one again. A due
+// checked against another day is dropped (left active: no order uses it), so
+// the page saves one again. A due
 // order, which charge-scheduled may be charging or retrying, stays as it is.
 func (o *OrdersDB) rescheduleOpenOrder(ctx context.Context, keycloakID string, chargeOn time.Time) (*Order, error) {
 	var id uint
@@ -106,6 +112,7 @@ func (o *OrdersDB) CloseStaleScheduledOrders(ctx context.Context) ([]uint, error
 		`WITH closed AS (
 			UPDATE orders s SET "Status" = $2, updated_at = now()
 			WHERE s."Status" = $1 AND s.starting_date <= now() AND s.deleted_at IS NULL
+				AND NOT EXISTS (`+unsettledChargeSQL+`)
 				AND (EXISTS (`+memberOrderSQL+` AND m."AccountID" = s."AccountID")
 					OR NOT EXISTS (`+courseRedemptionSQL+`)
 					OR s.card_details_id IS NULL
@@ -127,15 +134,14 @@ func (o *OrdersDB) CloseStaleScheduledOrders(ctx context.Context) ([]uint, error
 }
 
 // GetScheduledOrderIDsDue lists the scheduled orders whose charge day has come
-// and that have a card to charge. One with a pending payment may have been
-// charged already (charge_success_db_fail); it waits for reconcile.
+// and that have a card to charge, and no unsettled charge.
 func (o *OrdersDB) GetScheduledOrderIDsDue(ctx context.Context) ([]uint, error) {
 	rows, err := o.pool.Query(ctx,
-		`SELECT id FROM orders
+		`SELECT id FROM orders s
 		 WHERE "Status" = $1 AND starting_date <= now()
 			AND card_details_id IS NOT NULL AND deleted_at IS NULL
-			AND NOT EXISTS (SELECT 1 FROM payments p WHERE p."OrderID" = orders.id AND p."PaymentStatus" = $2)
-		 ORDER BY id`, common.OrderStatusScheduled, common.PaymentStatusPending)
+			AND NOT EXISTS (`+unsettledChargeSQL+`)
+		 ORDER BY id`, common.OrderStatusScheduled)
 	if err != nil {
 		return nil, fmt.Errorf("o.pool.Query: %w", err)
 	}

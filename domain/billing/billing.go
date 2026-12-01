@@ -141,7 +141,9 @@ func (s *BillingService) ChargeScheduled(ctx context.Context, maxWorkers int) (i
 	if err != nil {
 		return 0, fmt.Errorf("CloseStaleScheduledOrders: %w", err)
 	}
-	utils.LogFor(ctx).Info("Closed scheduled orders that must not be charged", slog.Any("order_ids", closed))
+	if len(closed) > 0 {
+		utils.LogFor(ctx).Info("Closed scheduled orders that must not be charged", slog.Any("order_ids", closed))
+	}
 
 	orderIDs, err := s.repo.GetScheduledOrderIDsDue(ctx)
 	if err != nil {

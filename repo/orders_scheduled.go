@@ -106,26 +106,16 @@ const scheduledRetryDays = 14
 // charged: the member meanwhile bought a membership the monthly run charges,
 // the course redemption was revoked, no card was saved by the charge day, or
 // the card kept declining for scheduledRetryDays. Merely skipped, such an
-// order would be charged the day that membership ends. The last two give
-// their coupon slot back; a member keeps the coupon on their own order.
+// order would be charged the day that membership ends.
 func (o *OrdersDB) CloseStaleScheduledOrders(ctx context.Context) ([]uint, error) {
 	rows, err := o.pool.Query(ctx,
-		`WITH closed AS (
-			UPDATE orders s SET "Status" = $2, updated_at = now()
-			WHERE s."Status" = $1 AND s.starting_date <= now() AND s.deleted_at IS NULL
-				AND (EXISTS (`+memberOrderSQL+` AND m."AccountID" = s."AccountID")
-					OR NOT EXISTS (`+courseRedemptionSQL+`)
-					OR s.card_details_id IS NULL
-					OR s.starting_date <= now() - make_interval(days => $3))
-			RETURNING s.id, s."AccountID", s.starting_date
-		), revoked AS (
-			UPDATE coupon_redemptions r SET revoked_at = now()
-			FROM closed s, accounts a, coupons c
-			WHERE a.id = s."AccountID" AND r.keycloak_id = a."UserKey" AND r.revoked_at IS NULL
-				AND c.id = r.coupon_id AND c.charge_on = s.starting_date
-				AND NOT EXISTS (`+memberOrderSQL+` AND m."AccountID" = s."AccountID")
-		)
-		SELECT id FROM closed`,
+		`UPDATE orders s SET "Status" = $2, updated_at = now()
+		 WHERE s."Status" = $1 AND s.starting_date <= now() AND s.deleted_at IS NULL
+			AND (EXISTS (`+memberOrderSQL+` AND m."AccountID" = s."AccountID")
+				OR NOT EXISTS (`+courseRedemptionSQL+`)
+				OR s.card_details_id IS NULL
+				OR s.starting_date <= now() - make_interval(days => $3))
+		 RETURNING s.id`,
 		common.OrderStatusScheduled, common.OrderStatusScheduledCancelled, scheduledRetryDays)
 	if err != nil {
 		return nil, fmt.Errorf("o.pool.Query: %w", err)
@@ -151,46 +141,28 @@ func (o *OrdersDB) GetScheduledOrderIDsDue(ctx context.Context) ([]uint, error) 
 	return pgx.CollectRows(rows, pgx.RowTo[uint])
 }
 
-// CancelScheduledOrder withdraws a registration before its first charge: the
-// order leaves scheduled, its card is switched off and the pay-at-course-end
-// redemption is revoked. Only a scheduled order can be cancelled this way, not
-// while a charge on it is in flight, and only by its member (userKey) or, with
-// userKey "", by staff.
+// CancelScheduledOrder withdraws a registration before its charge day: the
+// order leaves scheduled and its card is switched off. The redemption stays,
+// so the member may register again. From the charge day on, when
+// charge-scheduled may be charging it, it cannot be cancelled. Only its member
+// (userKey) or, with userKey "", staff may cancel it.
 func (o *OrdersDB) CancelScheduledOrder(ctx context.Context, orderID int, userKey string) error {
-	tx, err := o.pool.Begin(ctx)
-	if err != nil {
-		return fmt.Errorf("o.pool.Begin: %w", err)
+	var n int
+	if err := o.pool.QueryRow(ctx,
+		`WITH cancelled AS (
+			UPDATE orders o SET "Status" = $2, updated_at = now() FROM accounts a
+			WHERE o.id = $1 AND o."Status" = $3 AND o.starting_date > now() AND a.id = o."AccountID"
+				AND ($4 = '' OR a."UserKey" = $4)
+			RETURNING o.card_details_id
+		), card_off AS (
+			UPDATE card_details d SET active = false FROM cancelled WHERE d.id = cancelled.card_details_id
+		)
+		SELECT COUNT(*) FROM cancelled`,
+		orderID, common.OrderStatusScheduledCancelled, common.OrderStatusScheduled, userKey).Scan(&n); err != nil {
+		return fmt.Errorf("o.pool.QueryRow: %w", err)
 	}
-	defer tx.Rollback(ctx)
-
-	var cardID null.Int
-	var keycloakID null.String
-	var chargeOn time.Time
-	err = tx.QueryRow(ctx,
-		`UPDATE orders o SET "Status" = $2, updated_at = now() FROM accounts a
-		 WHERE o.id = $1 AND o."Status" = $3 AND a.id = o."AccountID"
-			AND ($4 = '' OR a."UserKey" = $4)
-			AND NOT EXISTS (SELECT 1 FROM payments p WHERE p."OrderID" = o.id AND p."PaymentStatus" = $5)
-		 RETURNING o.card_details_id, a."UserKey", o.starting_date`,
-		orderID, common.OrderStatusScheduledCancelled, common.OrderStatusScheduled, userKey,
-		common.PaymentStatusPending).Scan(&cardID, &keycloakID, &chargeOn)
-	if errors.Is(err, pgx.ErrNoRows) {
+	if n == 0 {
 		return common.ErrNoRowsAffected
-	}
-	if err != nil {
-		return fmt.Errorf("tx.QueryRow [order]: %w", err)
-	}
-	if _, err := tx.Exec(ctx, `UPDATE card_details SET active = false WHERE id = $1`, cardID); err != nil {
-		return fmt.Errorf("tx.Exec [card]: %w", err)
-	}
-	if _, err := tx.Exec(ctx,
-		`UPDATE coupon_redemptions r SET revoked_at = now() FROM coupons c
-		 WHERE c.id = r.coupon_id AND c.charge_on = $2
-			AND r.keycloak_id = $1 AND r.revoked_at IS NULL`, keycloakID, chargeOn); err != nil {
-		return fmt.Errorf("tx.Exec [redemption]: %w", err)
-	}
-	if err := tx.Commit(ctx); err != nil {
-		return fmt.Errorf("tx.Commit: %w", err)
 	}
 	o.emitEvent(ctx, events.TypeUpdateOrder, map[string]interface{}{"order_id": orderID})
 	return nil

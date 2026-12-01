@@ -6,7 +6,6 @@ import (
 	"time"
 
 	"github.com/aarondl/null/v9"
-	"github.com/jackc/pgx/v5"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -196,7 +195,7 @@ func TestGetScheduledOrderIDsDue_DueWithCardOnly(t *testing.T) {
 	assert.Equal(t, []uint{uint(due)}, ids)
 }
 
-func TestCancelScheduledOrder_WithdrawsOrderCardAndRedemption(t *testing.T) {
+func TestCancelScheduledOrder_WithdrawsOrderAndCard_MayRegisterAgain(t *testing.T) {
 	db, ctx := newTestDB(t)
 	mustCreate(t, db, ctx, chargeOnCoupon("COURSE-EEEEE"))
 	_, err := db.RedeemCoupon(ctx, "kc-student", "COURSE-EEEEE", "IL")
@@ -214,11 +213,11 @@ func TestCancelScheduledOrder_WithdrawsOrderCardAndRedemption(t *testing.T) {
 	card, err := db.GetCardDetailById(ctx, cardID)
 	require.NoError(t, err)
 	assert.False(t, card.Active.Bool, "the saved card is switched off")
-	mine, err := db.GetMyCoupons(ctx, "kc-student")
-	require.NoError(t, err)
-	assert.Empty(t, mine, "the redemption is revoked")
 
 	assert.ErrorIs(t, db.CancelScheduledOrder(ctx, order.ID, ""), common.ErrNoRowsAffected, "only once")
+	again, err := db.CreateScheduledOrder(ctx, scheduledReq("kc-student"))
+	require.NoError(t, err, "the redemption stays, so a change of mind needs no support")
+	assert.NotEqual(t, order.ID, again.ID)
 }
 
 func TestCancelScheduledOrder_LeavesOtherOrdersAlone(t *testing.T) {
@@ -296,7 +295,7 @@ func TestCloseStaleScheduledOrders_MemberMeanwhileOrRevokedCoupon(t *testing.T) 
 	assert.Equal(t, []uint{uint(fine)}, due)
 }
 
-func TestCloseStaleScheduledOrders_NoCardOrDecliningTooLong_GiveTheSlotBack(t *testing.T) {
+func TestCloseStaleScheduledOrders_NoCardOrDecliningTooLong(t *testing.T) {
 	db, ctx := newTestDB(t)
 	noCard := scheduledOrder(t, db, ctx, "kc-nocard", time.Now().Add(-time.Hour), false)
 	declining := scheduledOrder(t, db, ctx, "kc-declining", time.Now().AddDate(0, 0, -scheduledRetryDays-1), true)
@@ -305,11 +304,6 @@ func TestCloseStaleScheduledOrders_NoCardOrDecliningTooLong_GiveTheSlotBack(t *t
 	closed, err := db.CloseStaleScheduledOrders(ctx)
 	require.NoError(t, err)
 	assert.ElementsMatch(t, []uint{uint(noCard), uint(declining)}, closed)
-	rows, err := db.pool.Query(ctx, `SELECT keycloak_id FROM coupon_redemptions WHERE revoked_at IS NOT NULL`)
-	require.NoError(t, err)
-	revoked, err := pgx.CollectRows(rows, pgx.RowTo[string])
-	require.NoError(t, err)
-	assert.ElementsMatch(t, []string{"kc-nocard", "kc-declining"}, revoked, "their coupon slots are free again")
 	due, err := db.GetScheduledOrderIDsDue(ctx)
 	require.NoError(t, err)
 	assert.Equal(t, []uint{uint(retrying)}, due, "a decline 3 days ago is still retried")
@@ -329,18 +323,12 @@ func TestCreateScheduledOrder_LeftoverOrderMovesToNewChargeDay(t *testing.T) {
 	assert.False(t, order.CardDetailsId.Valid, "the card was checked against A's day; the page saves one again")
 }
 
-func TestCancelScheduledOrder_NotWhileChargeInFlight(t *testing.T) {
+func TestCancelScheduledOrder_NotFromTheChargeDay(t *testing.T) {
 	db, ctx := newTestDB(t)
 	orderID := scheduledOrder(t, db, ctx, "kc-due", time.Now().Add(-time.Hour), true)
-	var paymentID int
-	require.NoError(t, db.pool.QueryRow(ctx, `INSERT INTO payments ("OrderID", "PaymentStatus") VALUES ($1, $2) RETURNING id`,
-		orderID, common.PaymentStatusPending).Scan(&paymentID))
 
-	assert.ErrorIs(t, db.CancelScheduledOrder(ctx, orderID, ""), common.ErrNoRowsAffected, "the charge is running")
-
-	_, err := db.pool.Exec(ctx, `UPDATE payments SET "PaymentStatus" = $1 WHERE id = $2`, common.PaymentStatusFailed, paymentID)
-	require.NoError(t, err)
-	assert.NoError(t, db.CancelScheduledOrder(ctx, orderID, ""), "a declined student can still withdraw")
+	assert.ErrorIs(t, db.CancelScheduledOrder(ctx, orderID, ""), common.ErrNoRowsAffected,
+		"charge-scheduled may be charging it, so a cancel cannot race the charge")
 }
 
 func TestCancelScheduledOrder_OnlyByItsMember(t *testing.T) {
@@ -349,18 +337,6 @@ func TestCancelScheduledOrder_OnlyByItsMember(t *testing.T) {
 
 	assert.ErrorIs(t, db.CancelScheduledOrder(ctx, orderID, "kc-other"), common.ErrNoRowsAffected)
 	assert.NoError(t, db.CancelScheduledOrder(ctx, orderID, "kc-student"))
-}
-
-func TestCancelScheduledOrder_RevokesOnlyThisCourse(t *testing.T) {
-	db, ctx := newTestDB(t)
-	orderID := scheduledOrder(t, db, ctx, "kc-student", nextMonthTenth(), false)
-	courseRedemption(t, db, ctx, "kc-student", nextMonthTenth().AddDate(0, 2, 0)) // another course, not registered
-
-	require.NoError(t, db.CancelScheduledOrder(ctx, orderID, ""))
-	var active int
-	require.NoError(t, db.pool.QueryRow(ctx,
-		`SELECT COUNT(*) FROM coupon_redemptions WHERE keycloak_id = 'kc-student' AND revoked_at IS NULL`).Scan(&active))
-	assert.Equal(t, 1, active)
 }
 
 func TestCreateScheduledOrder_RepeatedSameDayKeepsTheCard(t *testing.T) {

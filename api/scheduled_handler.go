@@ -16,7 +16,7 @@ import (
 
 // handleTransactionScheduled registers the caller for the pay-at-course-end
 // coupon they redeemed. It only creates the scheduled order; the page then
-// saves a card on it through /transaction/new_token (reference
+// saves a card on it through /transaction/hold_token (reference
 // new_token_<order id>) and /order/update_token. Nothing is charged here.
 func (o *OrdersAPI) handleTransactionScheduled(c *gin.Context) {
 	var req repo.RequestOrder

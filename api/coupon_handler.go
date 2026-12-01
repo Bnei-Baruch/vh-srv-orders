@@ -507,7 +507,8 @@ func (o *CouponAPI) handleRedeemCoupon(c *gin.Context) {
 		case errors.Is(err, common.ErrCouponCountryRequired):
 			c.JSON(http.StatusBadRequest, gin.H{"error": err.Error(), "code": common.CodeCouponCountryRequired})
 		case errors.Is(err, common.ErrCouponAlreadyRedeemed):
-			c.JSON(http.StatusConflict, gin.H{"error": err.Error(), "code": common.CodeCouponAlreadyRedeemed})
+			c.JSON(http.StatusConflict, gin.H{"error": err.Error(), "code": common.CodeCouponAlreadyRedeemed,
+				"charge_on": couponNullTimeToDay(redemption.ChargeOn, false)})
 		case errors.Is(err, common.ErrCouponExhausted):
 			c.JSON(http.StatusConflict, gin.H{"error": err.Error(), "code": common.CodeCouponExhausted})
 		default:

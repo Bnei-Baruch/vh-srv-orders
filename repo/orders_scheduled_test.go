@@ -394,7 +394,7 @@ func TestFinalizeRenewal_DeclineLeavesCancelledScheduledOrder(t *testing.T) {
 
 func TestGetScheduledOrderIDsDue_NotAfterAnUnsettledCharge(t *testing.T) {
 	db, ctx := newTestDB(t)
-	orderID := scheduledOrder(t, db, ctx, "kc-due", time.Now().Add(-time.Hour), true)
+	orderID := scheduledOrder(t, db, ctx, "kc-due", time.Now().AddDate(0, 0, -scheduledRetryDays-1), true)
 	_, err := db.pool.Exec(ctx, `INSERT INTO payments ("OrderID", "PaymentStatus") VALUES ($1, $2)`,
 		orderID, common.PaymentStatusPending)
 	require.NoError(t, err)
@@ -402,6 +402,9 @@ func TestGetScheduledOrderIDsDue_NotAfterAnUnsettledCharge(t *testing.T) {
 	due, err := db.GetScheduledOrderIDsDue(ctx)
 	require.NoError(t, err)
 	assert.Empty(t, due, "the card may have been charged already; reconcile settles it")
+	closed, err := db.CloseStaleScheduledOrders(ctx)
+	require.NoError(t, err)
+	assert.Empty(t, closed, "nor closed, so reconcile finds it with its card")
 }
 
 func TestCloseStaleScheduledOrders_CouponNoLongerPrices(t *testing.T) {

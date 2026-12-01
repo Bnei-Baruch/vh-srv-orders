@@ -21,23 +21,6 @@ const memberOrderSQL = `SELECT 1 FROM orders m WHERE m."Type" = '` + common.Orde
 	`' AND m."Status" IN ('` + common.OrderStatusPaid + `', '` + common.OrderStatusNoSuccess +
 	`') AND m.deleted_at IS NULL`
 
-// hasRecurringMembershipSQL: is the user ($1 = keycloak id) such a member?
-const hasRecurringMembershipSQL = `SELECT EXISTS (` + memberOrderSQL +
-	` AND m."AccountID" = (SELECT id FROM accounts WHERE "UserKey" = $1))`
-
-// refuseMember scans hasRecurringMembershipSQL: a member the monthly run
-// already charges must not get a second order.
-func refuseMember(row pgx.Row) error {
-	var member bool
-	if err := row.Scan(&member); err != nil {
-		return fmt.Errorf("membership check: %w", err)
-	}
-	if member {
-		return common.ErrCouponActiveMember
-	}
-	return nil
-}
-
 // courseRedemptionSQL matches the member's active redemption of the coupon
 // whose charge day is order s's starting date.
 const courseRedemptionSQL = `SELECT 1 FROM accounts a
@@ -64,8 +47,14 @@ func (o *OrdersDB) CreateScheduledOrder(ctx context.Context, req RequestOrder) (
 		return nil, fmt.Errorf("o.pool.QueryRow [charge_on]: %w", err)
 	}
 
-	if err := refuseMember(o.pool.QueryRow(ctx, hasRecurringMembershipSQL, keycloakID)); err != nil {
-		return nil, err
+	// A member the monthly run already charges gets the coupon on that order.
+	var member bool
+	if err := o.pool.QueryRow(ctx, `SELECT EXISTS (`+memberOrderSQL+
+		` AND m."AccountID" = (SELECT id FROM accounts WHERE "UserKey" = $1))`, keycloakID).Scan(&member); err != nil {
+		return nil, fmt.Errorf("o.pool.QueryRow [member]: %w", err)
+	}
+	if member {
+		return nil, common.ErrCouponActiveMember
 	}
 
 	req.Type = null.StringFrom(common.OrderTypeRecurring)
@@ -82,13 +71,16 @@ func (o *OrdersDB) CreateScheduledOrder(ctx context.Context, req RequestOrder) (
 }
 
 // rescheduleOpenOrder moves the user's open scheduled order to chargeOn, so a
-// leftover from an earlier course is not charged on that course's past day.
-// A card checked against another day is dropped, so the page saves one again.
+// leftover from an earlier course is not charged on that course's day. A card
+// checked against another day is dropped, so the page saves one again. A due
+// order, which charge-scheduled may be charging or retrying, stays as it is.
 func (o *OrdersDB) rescheduleOpenOrder(ctx context.Context, keycloakID string, chargeOn time.Time) (*Order, error) {
 	var id uint
 	if err := o.pool.QueryRow(ctx,
-		`UPDATE orders o SET starting_date = $3, updated_at = now(),
-			card_details_id = CASE WHEN o.starting_date = $3 THEN o.card_details_id END
+		`UPDATE orders o SET updated_at = now(),
+			starting_date = CASE WHEN o.starting_date > now() THEN $3 ELSE o.starting_date END,
+			card_details_id = CASE WHEN o.starting_date > now() AND o.starting_date <> $3 THEN NULL
+				ELSE o.card_details_id END
 		 FROM accounts a
 		 WHERE a.id = o."AccountID" AND a."UserKey" = $1 AND o."Status" = $2 AND o.deleted_at IS NULL
 		 RETURNING o.id`,
@@ -106,16 +98,22 @@ const scheduledRetryDays = 14
 // charged: the member meanwhile bought a membership the monthly run charges,
 // the course redemption was revoked, no card was saved by the charge day, or
 // the card kept declining for scheduledRetryDays. Merely skipped, such an
-// order would be charged the day that membership ends.
+// order would be charged the day that membership ends. Their cards are
+// switched off, as on a cancel.
 func (o *OrdersDB) CloseStaleScheduledOrders(ctx context.Context) ([]uint, error) {
 	rows, err := o.pool.Query(ctx,
-		`UPDATE orders s SET "Status" = $2, updated_at = now()
-		 WHERE s."Status" = $1 AND s.starting_date <= now() AND s.deleted_at IS NULL
-			AND (EXISTS (`+memberOrderSQL+` AND m."AccountID" = s."AccountID")
-				OR NOT EXISTS (`+courseRedemptionSQL+`)
-				OR s.card_details_id IS NULL
-				OR s.starting_date <= now() - make_interval(days => $3))
-		 RETURNING s.id`,
+		`WITH closed AS (
+			UPDATE orders s SET "Status" = $2, updated_at = now()
+			WHERE s."Status" = $1 AND s.starting_date <= now() AND s.deleted_at IS NULL
+				AND (EXISTS (`+memberOrderSQL+` AND m."AccountID" = s."AccountID")
+					OR NOT EXISTS (`+courseRedemptionSQL+`)
+					OR s.card_details_id IS NULL
+					OR s.starting_date <= now() - make_interval(days => $3))
+			RETURNING s.id, s.card_details_id
+		), card_off AS (
+			UPDATE card_details d SET active = false FROM closed WHERE d.id = closed.card_details_id
+		)
+		SELECT id FROM closed`,
 		common.OrderStatusScheduled, common.OrderStatusScheduledCancelled, scheduledRetryDays)
 	if err != nil {
 		return nil, fmt.Errorf("o.pool.Query: %w", err)

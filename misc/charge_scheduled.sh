@@ -5,7 +5,8 @@
 #
 # Usage: charge_scheduled.sh [args...]
 #
-# All arguments are forwarded to `orders billing charge-scheduled`, e.g. --dry-run.
+# All arguments are forwarded to `orders billing charge-scheduled`. A second run
+# while one is going fails on the lock instead of charging the same orders twice.
 #
 # Required env: SENDGRID_API_KEY
 
@@ -22,7 +23,7 @@ cleanup() {
 }
 
 cd ${BASE_DIR} &&
-  ./orders billing charge-scheduled "$@" >>"${LOG_FILE}" 2>&1
+  flock -n /tmp/charge_scheduled.lock ./orders billing charge-scheduled "$@" >>"${LOG_FILE}" 2>&1
 
 EXIT_CODE=$?
 
@@ -42,6 +43,7 @@ PAYLOAD_FILE="/tmp/charge_scheduled_payload_$$.json"
 } > "${PAYLOAD_FILE}"
 trap 'rm -f "${PAYLOAD_FILE}"' EXIT
 
+set +x # keep the API key out of the cron output
 curl --request POST \
   --url https://api.sendgrid.com/v3/mail/send \
   --header "authorization: Bearer ${SENDGRID_API_KEY}" \

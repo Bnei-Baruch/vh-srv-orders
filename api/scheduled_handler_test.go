@@ -72,6 +72,9 @@ func TestScheduled_RedeemRegisterSaveCardCancel(t *testing.T) {
 	assert.Equal(t, common.CodeCardExpiresTooSoon, got["code"])
 	saveCard(t, a, orderID, courseEnd().Format("0106"), http.StatusOK)
 
+	mine := GET(t, a, "/v2/orders?status=scheduled", http.StatusOK)["data"].([]interface{})
+	require.Len(t, mine, 1, "the member's page finds the registration before any monthly run")
+
 	path := "/v2/order/" + strconv.Itoa(orderID) + "/cancel-scheduled"
 	POST(t, a, path, nil, http.StatusOK)
 	POST(t, a, path, nil, http.StatusNotFound)

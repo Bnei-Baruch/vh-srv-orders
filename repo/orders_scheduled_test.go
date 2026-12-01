@@ -304,6 +304,11 @@ func TestCloseStaleScheduledOrders_NoCardOrDecliningTooLong(t *testing.T) {
 	closed, err := db.CloseStaleScheduledOrders(ctx)
 	require.NoError(t, err)
 	assert.ElementsMatch(t, []uint{uint(noCard), uint(declining)}, closed)
+	got, err := db.GetOrderByID(ctx, uint(declining))
+	require.NoError(t, err)
+	card, err := db.GetCardDetailById(ctx, got.CardDetailsId.Int)
+	require.NoError(t, err)
+	assert.False(t, card.Active.Bool, "the closed registration's card is switched off")
 	due, err := db.GetScheduledOrderIDsDue(ctx)
 	require.NoError(t, err)
 	assert.Equal(t, []uint{uint(retrying)}, due, "a decline 3 days ago is still retried")
@@ -311,7 +316,7 @@ func TestCloseStaleScheduledOrders_NoCardOrDecliningTooLong(t *testing.T) {
 
 func TestCreateScheduledOrder_LeftoverOrderMovesToNewChargeDay(t *testing.T) {
 	db, ctx := newTestDB(t)
-	leftover := scheduledOrder(t, db, ctx, "kc-student", time.Now().AddDate(0, -1, 0), true) // course A
+	leftover := scheduledOrder(t, db, ctx, "kc-student", nextMonthTenth().AddDate(0, 2, 0), true) // course A, later
 	c := mustCreate(t, db, ctx, chargeOnCoupon("COURSE-BBBBB"))
 	_, err := db.RedeemCoupon(ctx, "kc-student", "COURSE-BBBBB", "IL")
 	require.NoError(t, err)
@@ -319,8 +324,23 @@ func TestCreateScheduledOrder_LeftoverOrderMovesToNewChargeDay(t *testing.T) {
 	order, err := db.CreateScheduledOrder(ctx, scheduledReq("kc-student"))
 	require.NoError(t, err)
 	assert.Equal(t, leftover, order.ID)
-	assert.True(t, c.ChargeOn.Time.Equal(order.StartingDate.Time), "charged on course B's day, not A's past one")
+	assert.True(t, c.ChargeOn.Time.Equal(order.StartingDate.Time), "charged on course B's day, not A's")
 	assert.False(t, order.CardDetailsId.Valid, "the card was checked against A's day; the page saves one again")
+}
+
+func TestCreateScheduledOrder_DueOrderStaysAsItIs(t *testing.T) {
+	db, ctx := newTestDB(t)
+	due := time.Now().Add(-time.Hour)
+	dueID := scheduledOrder(t, db, ctx, "kc-student", due, true) // course A, being retried
+	mustCreate(t, db, ctx, chargeOnCoupon("COURSE-GGGGG"))
+	_, err := db.RedeemCoupon(ctx, "kc-student", "COURSE-GGGGG", "IL")
+	require.NoError(t, err)
+
+	order, err := db.CreateScheduledOrder(ctx, scheduledReq("kc-student"))
+	require.NoError(t, err)
+	assert.Equal(t, dueID, order.ID)
+	assert.True(t, due.Truncate(time.Microsecond).Equal(order.StartingDate.Time), "a charge may be running on it")
+	assert.True(t, order.CardDetailsId.Valid, "its card stays")
 }
 
 func TestCancelScheduledOrder_NotFromTheChargeDay(t *testing.T) {

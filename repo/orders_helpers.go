@@ -587,7 +587,8 @@ func buildAndGetOrdersWhereQuery(fromDate *time.Time, dateTo *time.Time, product
 		whereCondition.WriteString(` AND o."AccountID" = ` + args.arg(accountID))
 	}
 	if keycloakID != "" {
-		whereCondition.WriteString(" AND o.userkey = " + args.arg(keycloakID))
+		// orders.userkey is filled only by the monthly run; the account is current.
+		whereCondition.WriteString(` AND o."AccountID" IN (SELECT id FROM accounts WHERE "UserKey" = ` + args.arg(keycloakID) + `)`)
 	}
 
 	if email != "" {

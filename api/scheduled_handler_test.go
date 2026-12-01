@@ -161,8 +161,10 @@ func TestOrders_Mine_LimitsStaffToTheirOwn(t *testing.T) {
 	pool := a.testPool(t)
 	require.NoError(t, pool.QueryRow(context.Background(),
 		`INSERT INTO accounts ("Email", "UserKey") VALUES ('other@example.com', 'kc-other') RETURNING id`).Scan(&otherAccount))
-	_, err := pool.Exec(context.Background(), `INSERT INTO orders ("AccountID", "Status", "Amount", "Type", "ProductType")
-		VALUES ($1, 'scheduled', 0, 'recurring', 'globalmembership')`, otherAccount)
+	// Stamped a second back: with no to-date the list bounds updated_at by the
+	// app's time.Now(), and a database clock slightly ahead hid the row.
+	_, err := pool.Exec(context.Background(), `INSERT INTO orders ("AccountID", "Status", "Amount", "Type", "ProductType", updated_at)
+		VALUES ($1, 'scheduled', 0, 'recurring', 'globalmembership', now() - interval '1 second')`, otherAccount)
 	require.NoError(t, err)
 
 	all := do(t, a, "GET", "/v2/orders?status=scheduled", nil, http.StatusOK, DoOptions{isRoot: true})["data"].([]interface{})

@@ -147,3 +147,24 @@ func TestScheduled_Cancel_UnknownOrder_NotFound(t *testing.T) {
 
 	POST(t, a, "/v2/order/999999/cancel-scheduled", nil, http.StatusNotFound)
 }
+
+func TestOrders_Mine_LimitsStaffToTheirOwn(t *testing.T) {
+	a := NewTestApp(t)
+	defer CloseTestApp(a)
+	ensureUserAccount(t, a)
+	_, code := createCourseCoupon(t, a)
+	POST(t, a, "/v2/coupon/redeem", map[string]string{"code": code}, http.StatusCreated)
+	registerScheduled(t, a, http.StatusCreated)
+	var otherAccount int
+	pool := a.testPool(t)
+	require.NoError(t, pool.QueryRow(context.Background(),
+		`INSERT INTO accounts ("Email", "UserKey") VALUES ('other@example.com', 'kc-other') RETURNING id`).Scan(&otherAccount))
+	_, err := pool.Exec(context.Background(), `INSERT INTO orders ("AccountID", "Status", "Amount", "Type", "ProductType")
+		VALUES ($1, 'scheduled', 0, 'recurring', 'globalmembership')`, otherAccount)
+	require.NoError(t, err)
+
+	all := do(t, a, "GET", "/v2/orders?status=scheduled", nil, http.StatusOK, DoOptions{isRoot: true})["data"].([]interface{})
+	assert.Len(t, all, 2, "staff see everyone's")
+	mine := do(t, a, "GET", "/v2/orders?status=scheduled&mine=true", nil, http.StatusOK, DoOptions{isRoot: true})["data"].([]interface{})
+	assert.Len(t, mine, 1, "their own page sees only theirs")
+}

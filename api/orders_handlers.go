@@ -307,8 +307,9 @@ func (o *OrdersAPI) handleOrderFetch(c *gin.Context) {
 	} else {
 		intAccountID = 0
 	}
-	if isAdmin {
-		keycloakId = "" //We should send keycloakId only is user is not admin
+	// Staff see everyone's orders, unless their own page asks for theirs (mine=true).
+	if isAdmin && c.Query("mine") != "true" {
+		keycloakId = ""
 	}
 
 	orders, err := o.repo.GetAllOrders(c.Request.Context(), intSkip, intLimit, fromDateParsed, &toDateParsed, productType,

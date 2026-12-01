@@ -9,10 +9,10 @@ import (
 	"testing"
 	"time"
 
+	"github.com/aarondl/null/v9"
 	"github.com/gin-gonic/gin"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	"github.com/aarondl/null/v9"
 
 	"github.com/Bnei-Baruch/vh-srv-orders/api/middleware"
 	"github.com/Bnei-Baruch/vh-srv-orders/common"

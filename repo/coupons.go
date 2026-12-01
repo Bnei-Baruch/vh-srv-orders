@@ -251,14 +251,11 @@ func (o *OrdersDB) RedeemCoupon(ctx context.Context, keycloakID, code, country s
 		return nil, common.ErrCouponExhausted
 	}
 
-	// A pay-at-course-end coupon's months start in the charge month, and a
-	// member the monthly run already charges must not get a second order.
+	// A pay-at-course-end coupon's months start in the charge month. A member
+	// the monthly run already charges gets the coupon on that order instead.
 	benefitFrom := now
 	if c.ChargeOn.Valid {
 		benefitFrom = c.ChargeOn.Time
-		if err := refuseMember(tx.QueryRow(ctx, hasRecurringMembershipSQL, keycloakID)); err != nil {
-			return nil, err
-		}
 	}
 
 	start, end, err := coupon.BenefitWindow(c.BenefitMonths.Ptr(), timePtr(c.BenefitStart), timePtr(c.BenefitEnd), benefitFrom)

@@ -5,9 +5,10 @@ import (
 	"testing"
 	"time"
 
+	"github.com/aarondl/null/v9"
+	"github.com/jackc/pgx/v5"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	"github.com/aarondl/null/v9"
 
 	"github.com/Bnei-Baruch/vh-srv-orders/common"
 )
@@ -96,17 +97,20 @@ func TestRedeemCoupon_ChargeOn_WindowStartsInChargeMonth(t *testing.T) {
 	assert.Equal(t, time.Date(chargeOn.Year(), chargeOn.Month()+3, 1, 0, 0, 0, 0, time.UTC), r.BenefitEnd.UTC())
 }
 
-func TestRedeemCoupon_ChargeOn_RefusesRecurringMember(t *testing.T) {
+func TestRedeemCoupon_ChargeOn_MemberGetsItOnTheirOrder(t *testing.T) {
 	db, ctx := newTestDB(t)
-	mustCreate(t, db, ctx, chargeOnCoupon("COURSE-BBBBB"))
+	c := mustCreate(t, db, ctx, chargeOnCoupon("COURSE-BBBBB"))
 	accountID := accountForKey(t, db, ctx, "kc-member")
 	insertOrder(t, db, ctx, renewableOrder(accountID, common.OrderStatusNoSuccess, time.Now().AddDate(-1, 0, 0)), "kc-member")
 
-	_, err := db.RedeemCoupon(ctx, "kc-member", "COURSE-BBBBB", "IL")
-	assert.ErrorIs(t, err, common.ErrCouponActiveMember)
-	n, err := db.CountCouponRedemptions(ctx, 1)
+	r, err := db.RedeemCoupon(ctx, "kc-member", "COURSE-BBBBB", "IL")
 	require.NoError(t, err)
-	assert.Zero(t, n, "the refused member must not use up a slot")
+	chargeOn := c.ChargeOn.Time.UTC()
+	assert.Equal(t, time.Date(chargeOn.Year(), chargeOn.Month(), 1, 0, 0, 0, 0, time.UTC), r.BenefitStart.UTC(),
+		"the coupon prices their monthly charges from the course-end month")
+
+	_, err = db.CreateScheduledOrder(ctx, scheduledReq("kc-member"))
+	assert.ErrorIs(t, err, common.ErrCouponActiveMember, "no second order next to the one the monthly run charges")
 }
 
 func TestRedeemCoupon_PlainCoupon_StillOpenToMembers(t *testing.T) {
@@ -290,6 +294,25 @@ func TestCloseStaleScheduledOrders_MemberMeanwhileOrRevokedCoupon(t *testing.T) 
 	due, err := db.GetScheduledOrderIDsDue(ctx)
 	require.NoError(t, err)
 	assert.Equal(t, []uint{uint(fine)}, due)
+}
+
+func TestCloseStaleScheduledOrders_NoCardOrDecliningTooLong_GiveTheSlotBack(t *testing.T) {
+	db, ctx := newTestDB(t)
+	noCard := scheduledOrder(t, db, ctx, "kc-nocard", time.Now().Add(-time.Hour), false)
+	declining := scheduledOrder(t, db, ctx, "kc-declining", time.Now().AddDate(0, 0, -scheduledRetryDays-1), true)
+	retrying := scheduledOrder(t, db, ctx, "kc-retrying", time.Now().AddDate(0, 0, -3), true)
+
+	closed, err := db.CloseStaleScheduledOrders(ctx)
+	require.NoError(t, err)
+	assert.ElementsMatch(t, []uint{uint(noCard), uint(declining)}, closed)
+	rows, err := db.pool.Query(ctx, `SELECT keycloak_id FROM coupon_redemptions WHERE revoked_at IS NOT NULL`)
+	require.NoError(t, err)
+	revoked, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	require.NoError(t, err)
+	assert.ElementsMatch(t, []string{"kc-nocard", "kc-declining"}, revoked, "their coupon slots are free again")
+	due, err := db.GetScheduledOrderIDsDue(ctx)
+	require.NoError(t, err)
+	assert.Equal(t, []uint{uint(retrying)}, due, "a decline 3 days ago is still retried")
 }
 
 func TestCreateScheduledOrder_LeftoverOrderMovesToNewChargeDay(t *testing.T) {

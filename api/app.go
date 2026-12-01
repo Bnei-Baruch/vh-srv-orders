@@ -215,6 +215,7 @@ func (a *App) initRoutes(auth ...gin.HandlerFunc) {
 		transaction.PATCH("/", a.ordersAPI.handleTransactionPaid)
 		transaction.POST("/", a.ordersAPI.handleTransactionOrderAndPay)
 		transaction.POST("/new_token", a.ordersAPI.handleTransactionNewToken)
+		transaction.POST("/hold_token", a.ordersAPI.handleTransactionHoldToken)
 		transaction.POST("/scheduled", a.ordersAPI.handleTransactionScheduled)
 		transaction.POST("/new_token_no_cvv", a.ordersAPI.handleTransactionNewTokenNoCVV)
 	}

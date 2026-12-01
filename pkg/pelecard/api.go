@@ -156,7 +156,9 @@ const (
 	PageTokenNew    = "/vh/token/new"
 	PageEmvNew      = "/vh/emv/new"
 	PageEmvNewToken = "/vh/emv/new_token"
-	PageRenewCard   = "/vh/renew-card"
+	// PageTokenAuthorize saves a card with a 0.01 ILS hold, charging nothing.
+	PageTokenAuthorize = "/vh/token/authorize"
+	PageRenewCard      = "/vh/renew-card"
 )
 
 // OpenPage asks external_payments for a Pelecard page, with a bearer, and

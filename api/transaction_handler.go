@@ -267,6 +267,16 @@ func (o *OrdersAPI) handleTransactionOrderAndPay(c *gin.Context) {
 }
 
 func (o *OrdersAPI) handleTransactionNewToken(c *gin.Context) {
+	o.openTokenPage(c, pelecard.PageEmvNewToken)
+}
+
+// handleTransactionHoldToken saves the card of a pay-at-course-end order with
+// a 0.01 ILS hold on the recurring terminal the charge day uses.
+func (o *OrdersAPI) handleTransactionHoldToken(c *gin.Context) {
+	o.openTokenPage(c, pelecard.PageTokenAuthorize)
+}
+
+func (o *OrdersAPI) openTokenPage(c *gin.Context, page string) {
 	var req repo.RequestToken
 	if err := c.ShouldBindJSON(&req); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
@@ -340,9 +350,9 @@ func (o *OrdersAPI) handleTransactionNewToken(c *gin.Context) {
 		return
 	}
 
-	resp, err := o.pages.OpenPage(paymentCallContext(c), pelecard.PageEmvNewToken, payload)
+	resp, err := o.pages.OpenPage(paymentCallContext(c), page, payload)
 	if err != nil {
-		reportPageFailure(c, pelecard.PageEmvNewToken, err)
+		reportPageFailure(c, page, err)
 		c.JSON(http.StatusOK, gin.H{"url": req.ErrorURL})
 		return
 	}

@@ -21,12 +21,13 @@ const memberOrderSQL = `SELECT 1 FROM orders m WHERE m."Type" = '` + common.Orde
 	`' AND m."Status" IN ('` + common.OrderStatusPaid + `', '` + common.OrderStatusNoSuccess +
 	`') AND m.deleted_at IS NULL`
 
-// courseRedemptionSQL matches the member's active redemption of the coupon
-// whose charge day is order s's starting date.
+// courseRedemptionSQL matches the member's redemption of the coupon whose
+// charge day is order s's starting date, while pricing would still apply it:
+// without it the charge would be at full price.
 const courseRedemptionSQL = `SELECT 1 FROM accounts a
 	JOIN coupon_redemptions r ON r.keycloak_id = a."UserKey" AND r.revoked_at IS NULL
 	JOIN coupons c ON c.id = r.coupon_id
-	WHERE a.id = s."AccountID" AND c.charge_on = s.starting_date`
+	WHERE a.id = s."AccountID" AND c.charge_on = s.starting_date AND c.enabled AND now() < r.benefit_end`
 
 // CreateScheduledOrder creates the order a pay-at-course-end coupon promises:
 // a recurring membership in Status scheduled, starting on the coupon's charge
@@ -126,13 +127,15 @@ func (o *OrdersDB) CloseStaleScheduledOrders(ctx context.Context) ([]uint, error
 }
 
 // GetScheduledOrderIDsDue lists the scheduled orders whose charge day has come
-// and that have a card to charge.
+// and that have a card to charge. One with a pending payment may have been
+// charged already (charge_success_db_fail); it waits for reconcile.
 func (o *OrdersDB) GetScheduledOrderIDsDue(ctx context.Context) ([]uint, error) {
 	rows, err := o.pool.Query(ctx,
 		`SELECT id FROM orders
 		 WHERE "Status" = $1 AND starting_date <= now()
 			AND card_details_id IS NOT NULL AND deleted_at IS NULL
-		 ORDER BY id`, common.OrderStatusScheduled)
+			AND NOT EXISTS (SELECT 1 FROM payments p WHERE p."OrderID" = orders.id AND p."PaymentStatus" = $2)
+		 ORDER BY id`, common.OrderStatusScheduled, common.PaymentStatusPending)
 	if err != nil {
 		return nil, fmt.Errorf("o.pool.Query: %w", err)
 	}

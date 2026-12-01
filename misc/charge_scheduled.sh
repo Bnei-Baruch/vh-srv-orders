@@ -41,7 +41,6 @@ PAYLOAD_FILE="/tmp/charge_scheduled_payload_$$.json"
   base64 -w 0 "${LOG_FILE}" 2>/dev/null || base64 < "${LOG_FILE}" | tr -d '\n'
   printf '","type":"text/plain","filename":"charge_scheduled.log"}]}\n'
 } > "${PAYLOAD_FILE}"
-trap 'rm -f "${PAYLOAD_FILE}"' EXIT
 
 set +x # keep the API key out of the cron output
 curl --request POST \

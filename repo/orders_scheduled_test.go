@@ -391,3 +391,30 @@ func TestFinalizeRenewal_DeclineLeavesCancelledScheduledOrder(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, common.OrderStatusScheduledCancelled, got.Status.String, "not turned into a nosuccess membership")
 }
+
+func TestGetScheduledOrderIDsDue_NotAfterAnUnsettledCharge(t *testing.T) {
+	db, ctx := newTestDB(t)
+	orderID := scheduledOrder(t, db, ctx, "kc-due", time.Now().Add(-time.Hour), true)
+	_, err := db.pool.Exec(ctx, `INSERT INTO payments ("OrderID", "PaymentStatus") VALUES ($1, $2)`,
+		orderID, common.PaymentStatusPending)
+	require.NoError(t, err)
+
+	due, err := db.GetScheduledOrderIDsDue(ctx)
+	require.NoError(t, err)
+	assert.Empty(t, due, "the card may have been charged already; reconcile settles it")
+}
+
+func TestCloseStaleScheduledOrders_CouponNoLongerPrices(t *testing.T) {
+	db, ctx := newTestDB(t)
+	dueAt := time.Now().Add(-time.Hour)
+	disabled := scheduledOrder(t, db, ctx, "kc-disabled", dueAt, true)
+	_, err := db.pool.Exec(ctx, `UPDATE coupons SET enabled = false WHERE code LIKE 'COURSE-kc-disabled%'`)
+	require.NoError(t, err)
+	ended := scheduledOrder(t, db, ctx, "kc-ended", dueAt, true)
+	_, err = db.pool.Exec(ctx, `UPDATE coupon_redemptions SET benefit_end = now() WHERE keycloak_id = 'kc-ended'`)
+	require.NoError(t, err)
+
+	closed, err := db.CloseStaleScheduledOrders(ctx)
+	require.NoError(t, err)
+	assert.ElementsMatch(t, []uint{uint(disabled), uint(ended)}, closed, "closed rather than charged at full price")
+}

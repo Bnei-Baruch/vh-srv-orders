@@ -62,6 +62,8 @@ func TestScheduled_RedeemRegisterSaveCardCancel(t *testing.T) {
 	got := POST(t, a, "/v2/coupon/redeem", map[string]string{"code": code}, http.StatusCreated)
 	assert.Equal(t, courseEnd().Format("2006-01-02"), got["data"].(map[string]interface{})["charge_on"],
 		"the page learns it must save a card next")
+	again := POST(t, a, "/v2/coupon/redeem", map[string]string{"code": code}, http.StatusConflict)
+	assert.Equal(t, courseEnd().Format("2006-01-02"), again["charge_on"], "a second try may resume registering")
 
 	order := registerScheduled(t, a, http.StatusCreated)["data"].(map[string]interface{})
 	orderID := int(order["ID"].(float64))

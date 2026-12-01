@@ -272,7 +272,7 @@ func (o *OrdersDB) RedeemCoupon(ctx context.Context, keycloakID, code, country s
 	if err != nil {
 		var pgErr *pgconn.PgError
 		if errors.As(err, &pgErr) && pgErr.Code == "23505" {
-			return nil, common.ErrCouponAlreadyRedeemed
+			return &r, common.ErrCouponAlreadyRedeemed // r.ChargeOn: the page may resume registering
 		}
 		return nil, fmt.Errorf("tx.QueryRow insert: %w", err)
 	}

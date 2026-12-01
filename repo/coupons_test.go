@@ -244,3 +244,22 @@ func TestUpdateCoupon_Roundtrip(t *testing.T) {
 	assert.Equal(t, 50, updated.MaxRedemptions)
 	assert.Equal(t, "seasonal", updated.Description.String)
 }
+
+func TestListCouponRedemptions_IncludesMemberNameAndEmail(t *testing.T) {
+	db, ctx := newTestDB(t)
+	c := mustCreate(t, db, ctx, percentCoupon("EXPORT-AAAAA", 3, 25))
+	_, err := db.pool.Exec(ctx,
+		`INSERT INTO accounts ("UserKey", "Email", "FirstName", "LastName") VALUES ('kc-named', 'a@example.com', 'Dana', 'Levi')`)
+	require.NoError(t, err)
+	insertRedemption(t, db, ctx, c.ID, "kc-named", 1, 30, false)
+	insertRedemption(t, db, ctx, c.ID, "kc-no-account", 1, 30, false)
+
+	got, err := db.ListCouponRedemptions(ctx, c.ID)
+	require.NoError(t, err)
+	require.Len(t, got, 2)
+	assert.Equal(t, "", got[0].Email) // newest first: the member without an account
+	assert.Equal(t, "", got[0].FirstName)
+	assert.Equal(t, "a@example.com", got[1].Email)
+	assert.Equal(t, "Dana", got[1].FirstName)
+	assert.Equal(t, "Levi", got[1].LastName)
+}

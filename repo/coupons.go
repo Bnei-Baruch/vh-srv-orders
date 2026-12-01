@@ -127,11 +127,11 @@ func (o *OrdersDB) CountCouponRedemptions(ctx context.Context, couponID int) (in
 }
 
 // ListCouponRedemptions returns the redemptions for a coupon with the member's
-// email joined from the orders account.
+// email and name joined from the orders account.
 func (o *OrdersDB) ListCouponRedemptions(ctx context.Context, couponID int) ([]CouponRedemptionDetail, error) {
 	rows, err := o.pool.Query(ctx,
 		`SELECT r.id, r.coupon_id, r.keycloak_id, r.redeemed_at, r.benefit_start, r.benefit_end,
-			r.revoked_at, COALESCE(a."Email", '')
+			r.revoked_at, COALESCE(a."Email", ''), COALESCE(a."FirstName", ''), COALESCE(a."LastName", '')
 		 FROM coupon_redemptions r
 		 LEFT JOIN accounts a ON a."UserKey" = r.keycloak_id
 		 WHERE r.coupon_id = $1 ORDER BY r.id DESC`, couponID)
@@ -144,7 +144,7 @@ func (o *OrdersDB) ListCouponRedemptions(ctx context.Context, couponID int) ([]C
 	for rows.Next() {
 		var d CouponRedemptionDetail
 		if err := rows.Scan(&d.ID, &d.CouponID, &d.KeycloakID, &d.RedeemedAt, &d.BenefitStart,
-			&d.BenefitEnd, &d.RevokedAt, &d.Email); err != nil {
+			&d.BenefitEnd, &d.RevokedAt, &d.Email, &d.FirstName, &d.LastName); err != nil {
 			return nil, fmt.Errorf("rows.Scan: %w", err)
 		}
 		details = append(details, d)

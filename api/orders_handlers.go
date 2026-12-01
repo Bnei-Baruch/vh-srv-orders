@@ -196,14 +196,21 @@ func (o *OrdersAPI) handleOrdersUpdateToken(c *gin.Context) {
 		return
 	}
 
-	account, err := o.repo.GetAccountForOrderID(c.Request.Context(), uint(req.OrderId))
+	order, err := o.repo.GetOrderByID(c.Request.Context(), uint(req.OrderId))
 	if err != nil {
 		c.Status(http.StatusInternalServerError)
-		_ = c.Error(fmt.Errorf("repo.GetAccountForOrderID: %w", err))
+		_ = c.Error(fmt.Errorf("repo.GetOrderByID: %w", err))
 		return
 	}
 
-	if !o.isUserOrHasAnyRole(c, strconv.Itoa(account.ID), common.RoleRoot, common.RoleAdmin) {
+	if !o.isUserOrHasAnyRole(c, strconv.Itoa(order.AccountID.Int), common.RoleRoot, common.RoleAdmin) {
+		return
+	}
+
+	// A pay-at-course-end order is first charged on its starting date, so a card
+	// that expires before then would only be declined on that day.
+	if order.Status.String == common.OrderStatusScheduled && !cardValidOn(req.CardExp, order.StartingDate.Time) {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "the card expires before the first charge", "code": common.CodeCardExpiresTooSoon})
 		return
 	}
 

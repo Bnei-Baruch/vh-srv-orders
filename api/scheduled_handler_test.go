@@ -1,0 +1,146 @@
+package api
+
+import (
+	"context"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"strconv"
+	"testing"
+	"time"
+
+	"github.com/gin-gonic/gin"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+	"github.com/aarondl/null/v9"
+
+	"github.com/Bnei-Baruch/vh-srv-orders/api/middleware"
+	"github.com/Bnei-Baruch/vh-srv-orders/common"
+	"github.com/Bnei-Baruch/vh-srv-orders/events/eventstest"
+	"github.com/Bnei-Baruch/vh-srv-orders/repo"
+)
+
+// courseEnd is a charge day on the 10th of next month.
+func courseEnd() time.Time {
+	n := time.Now().UTC()
+	return time.Date(n.Year(), n.Month()+1, 10, 0, 0, 0, 0, time.UTC)
+}
+
+// createCourseCoupon creates a pay-at-course-end coupon whose redemption closes
+// the day before courseEnd.
+func createCourseCoupon(t *testing.T, a *App) (id int, code string) {
+	t.Helper()
+	req := percentCreateReq("COURSE", 50, 3, 25)
+	req.ChargeOn = courseEnd().Format("2006-01-02")
+	req.RedeemUntil = courseEnd().AddDate(0, 0, -1).Format("2006-01-02")
+	return createCoupon(t, a, req)
+}
+
+func registerScheduled(t *testing.T, a *App, expectedCode int) gin.H {
+	t.Helper()
+	return POST(t, a, "/v2/transaction/scheduled", repo.RequestOrder{
+		Currency:      null.StringFrom(common.CurrencyNIS),
+		Organization:  null.StringFrom("ben2"),
+		OrderLanguage: null.StringFrom(common.OrderLanguageEnglish),
+	}, expectedCode)
+}
+
+func saveCard(t *testing.T, a *App, orderID int, exp string, expectedCode int) gin.H {
+	t.Helper()
+	return POST(t, a, "/v2/order/update_token", repo.RequestUpdateToken{
+		CardExp: exp, CardNumber: "1234123412341234", OrderId: orderID,
+		ParamX: fmt.Sprintf("new_token_%d", orderID), Token: "TOKEN",
+	}, expectedCode)
+}
+
+func TestScheduled_RedeemRegisterSaveCardCancel(t *testing.T) {
+	a := NewTestApp(t)
+	defer CloseTestApp(a)
+	ensureUserAccount(t, a)
+	_, code := createCourseCoupon(t, a)
+
+	got := POST(t, a, "/v2/coupon/redeem", map[string]string{"code": code}, http.StatusCreated)
+	assert.Equal(t, courseEnd().Format("2006-01-02"), got["data"].(map[string]interface{})["charge_on"],
+		"the page learns it must save a card next")
+
+	order := registerScheduled(t, a, http.StatusCreated)["data"].(map[string]interface{})
+	orderID := int(order["ID"].(float64))
+	assert.Equal(t, common.OrderStatusScheduled, order["Status"])
+
+	beforeCharge := courseEnd().AddDate(0, -1, 0).Format("0106")
+	got = saveCard(t, a, orderID, beforeCharge, http.StatusBadRequest)
+	assert.Equal(t, common.CodeCardExpiresTooSoon, got["code"])
+	saveCard(t, a, orderID, courseEnd().Format("0106"), http.StatusOK)
+
+	path := "/v2/order/" + strconv.Itoa(orderID) + "/cancel-scheduled"
+	POST(t, a, path, nil, http.StatusOK)
+	POST(t, a, path, nil, http.StatusNotFound)
+}
+
+func TestScheduled_Register_WithoutCourseCoupon(t *testing.T) {
+	a := NewTestApp(t)
+	defer CloseTestApp(a)
+	ensureUserAccount(t, a)
+
+	got := registerScheduled(t, a, http.StatusBadRequest)
+	assert.Equal(t, common.CodeNoScheduledCoupon, got["code"])
+}
+
+func TestScheduled_Cancel_SomeoneElsesOrder_NotFound(t *testing.T) {
+	a := NewTestApp(t)
+	defer CloseTestApp(a)
+	ctx := eventstest.WithTestEventBuilder(t, context.Background())
+	accountID, err := a.repo.CreateAccount(ctx, repo.Account{UserKey: null.StringFrom("someone-else")})
+	require.NoError(t, err)
+	var orderID int
+	require.NoError(t, a.testPool(t).QueryRow(ctx,
+		`INSERT INTO orders ("AccountID", "Amount", "Status") VALUES ($1, 0, $2) RETURNING id`,
+		accountID, common.OrderStatusScheduled).Scan(&orderID))
+
+	w := httptest.NewRecorder()
+	r := httptest.NewRequest("POST", "/v2/order/"+strconv.Itoa(orderID)+"/cancel-scheduled", nil)
+	r = r.WithContext(context.WithValue(r.Context(), common.CtxAuthClaims, &middleware.IDTokenClaims{
+		Sub: USER_KEY, RealmAccess: middleware.Roles{Roles: []string{"user"}},
+	}))
+	a.gEngine.ServeHTTP(w, r)
+	assert.Equal(t, http.StatusNotFound, w.Code)
+}
+
+func TestCoupon_ChargeOn_LockedAfterRedemption(t *testing.T) {
+	a := NewTestApp(t)
+	defer CloseTestApp(a)
+	ensureUserAccount(t, a)
+	id, code := createCourseCoupon(t, a)
+	POST(t, a, "/v2/coupon/redeem", map[string]string{"code": code}, http.StatusCreated)
+
+	later := courseEnd().AddDate(0, 0, 7).Format("2006-01-02")
+	got := PATCH_ROOT(t, a, "/v2/coupon/"+strconv.Itoa(id), couponUpdateReq{ChargeOn: &later}, http.StatusBadRequest)
+	assert.Contains(t, got["error"], "charge day")
+}
+
+func TestCoupon_ChargeOn_RedeemUntilAfterIt_Rejected(t *testing.T) {
+	a := NewTestApp(t)
+	defer CloseTestApp(a)
+	req := percentCreateReq("COURSE", 50, 3, 25)
+	req.ChargeOn = courseEnd().Format("2006-01-02")
+	req.RedeemUntil = courseEnd().Format("2006-01-02") // inclusive: redeemable on the charge day itself
+
+	got := POST_ROOT(t, a, "/v2/coupon/", req, http.StatusBadRequest)
+	assert.Contains(t, got["error"], "redeem_until must not be after charge_on")
+}
+
+func TestCardValidOn(t *testing.T) {
+	day := time.Date(2026, 12, 10, 0, 0, 0, 0, time.UTC)
+	assert.True(t, cardValidOn("1226", day), "good through the end of its month")
+	assert.True(t, cardValidOn("0127", day))
+	assert.False(t, cardValidOn("1126", day))
+	assert.False(t, cardValidOn("", day))
+	assert.False(t, cardValidOn("13xx", day))
+}
+
+func TestScheduled_Cancel_UnknownOrder_NotFound(t *testing.T) {
+	a := NewTestApp(t)
+	defer CloseTestApp(a)
+
+	POST(t, a, "/v2/order/999999/cancel-scheduled", nil, http.StatusNotFound)
+}

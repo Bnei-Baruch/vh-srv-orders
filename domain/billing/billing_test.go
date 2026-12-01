@@ -455,3 +455,58 @@ func TestGetDefaultMaxWorkers_NegativeConfig(t *testing.T) {
 	workers := getDefaultMaxWorkers()
 	assert.Equal(t, 5, workers) // negative falls back to default
 }
+
+// ---------------------------------------------------------------------------
+// ChargeScheduled
+// ---------------------------------------------------------------------------
+
+func TestChargeScheduled_NoneDue(t *testing.T) {
+	ctx := context.Background()
+	mockRepo := mocks.NewMockOrdersRepository(t)
+	service := NewBillingService(mockRepo, pelecardmock.NewMockPelecardAPI(t), nil, nil, nil)
+
+	mockRepo.EXPECT().CloseStaleScheduledOrders(ctx).Return(nil, nil)
+	mockRepo.EXPECT().GetScheduledOrderIDsDue(ctx).Return([]uint{}, nil)
+
+	count, err := service.ChargeScheduled(ctx, 1)
+	require.NoError(t, err)
+	assert.Equal(t, 0, count)
+}
+
+func TestChargeScheduled_GetOrdersError(t *testing.T) {
+	ctx := context.Background()
+	mockRepo := mocks.NewMockOrdersRepository(t)
+	service := NewBillingService(mockRepo, pelecardmock.NewMockPelecardAPI(t), nil, nil, nil)
+
+	mockRepo.EXPECT().CloseStaleScheduledOrders(ctx).Return(nil, nil)
+	mockRepo.EXPECT().GetScheduledOrderIDsDue(ctx).Return(nil, errors.New("db error"))
+
+	_, err := service.ChargeScheduled(ctx, 1)
+	require.ErrorContains(t, err, "GetScheduledOrderIDsDue")
+}
+
+func TestChargeScheduled_PricingFailureFlaggedNotCharged(t *testing.T) {
+	ctx := context.Background()
+	mockRepo := mocks.NewMockOrdersRepository(t)
+	service := NewBillingService(mockRepo, pelecardmock.NewMockPelecardAPI(t), nil, nil, nil)
+
+	mockRepo.EXPECT().CloseStaleScheduledOrders(ctx).Return(nil, nil)
+	mockRepo.EXPECT().GetScheduledOrderIDsDue(ctx).Return([]uint{7}, nil)
+	mockRepo.EXPECT().LoadRenewalData(ctx, uint(7)).Return(nil, errors.New("no card"))
+	mockRepo.EXPECT().FlagOrder(ctx, 7, common.OrderFlagPricingError).Return(nil)
+
+	count, err := service.ChargeScheduled(ctx, 1)
+	require.NoError(t, err)
+	assert.Equal(t, 0, count)
+}
+
+func TestChargeScheduled_CloseStaleError(t *testing.T) {
+	ctx := context.Background()
+	mockRepo := mocks.NewMockOrdersRepository(t)
+	service := NewBillingService(mockRepo, pelecardmock.NewMockPelecardAPI(t), nil, nil, nil)
+
+	mockRepo.EXPECT().CloseStaleScheduledOrders(ctx).Return(nil, errors.New("db error"))
+
+	_, err := service.ChargeScheduled(ctx, 1)
+	require.ErrorContains(t, err, "CloseStaleScheduledOrders")
+}

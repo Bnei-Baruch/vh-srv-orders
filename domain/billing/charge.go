@@ -66,12 +66,16 @@ func (b *credentialBreaker) record(credentialFailed bool) {
 // Phase 1 (pre-resolution): load data + resolve pricing for all orders.
 // Phase 2 (charge): process resolved orders concurrently with terminal fallback.
 func (s *BillingService) chargeWithPricing(ctx context.Context, maxWorkers int) (int, error) {
-	log := utils.LogFor(ctx)
-
 	orderIDs, err := s.repo.GetOrderIDsToRenew(ctx)
 	if err != nil {
 		return 0, fmt.Errorf("GetOrderIDsToRenew: %w", err)
 	}
+	return s.chargeOrders(ctx, orderIDs, maxWorkers)
+}
+
+// chargeOrders prices and charges the given orders (both phases above).
+func (s *BillingService) chargeOrders(ctx context.Context, orderIDs []uint, maxWorkers int) (int, error) {
+	log := utils.LogFor(ctx)
 	if len(orderIDs) == 0 {
 		log.Info("No orders to renew")
 		return 0, nil

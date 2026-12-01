@@ -10,6 +10,7 @@ import (
 
 	"github.com/Bnei-Baruch/vh-srv-orders/repo"
 	"github.com/aarondl/null/v9"
+	"github.com/jackc/pgx/v5/pgconn"
 	mock "github.com/stretchr/testify/mock"
 )
 
@@ -130,6 +131,68 @@ func (_c *MockOrdersRepository_Close_Call) Return() *MockOrdersRepository_Close_
 
 func (_c *MockOrdersRepository_Close_Call) RunAndReturn(run func()) *MockOrdersRepository_Close_Call {
 	_c.Run(run)
+	return _c
+}
+
+// CloseStaleScheduledOrders provides a mock function for the type MockOrdersRepository
+func (_mock *MockOrdersRepository) CloseStaleScheduledOrders(ctx context.Context) ([]uint, error) {
+	ret := _mock.Called(ctx)
+
+	if len(ret) == 0 {
+		panic("no return value specified for CloseStaleScheduledOrders")
+	}
+
+	var r0 []uint
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context) ([]uint, error)); ok {
+		return returnFunc(ctx)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context) []uint); ok {
+		r0 = returnFunc(ctx)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]uint)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context) error); ok {
+		r1 = returnFunc(ctx)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockOrdersRepository_CloseStaleScheduledOrders_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'CloseStaleScheduledOrders'
+type MockOrdersRepository_CloseStaleScheduledOrders_Call struct {
+	*mock.Call
+}
+
+// CloseStaleScheduledOrders is a helper method to define mock.On call
+//   - ctx context.Context
+func (_e *MockOrdersRepository_Expecter) CloseStaleScheduledOrders(ctx any) *MockOrdersRepository_CloseStaleScheduledOrders_Call {
+	return &MockOrdersRepository_CloseStaleScheduledOrders_Call{Call: _e.mock.On("CloseStaleScheduledOrders", ctx)}
+}
+
+func (_c *MockOrdersRepository_CloseStaleScheduledOrders_Call) Run(run func(ctx context.Context)) *MockOrdersRepository_CloseStaleScheduledOrders_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		run(
+			arg0,
+		)
+	})
+	return _c
+}
+
+func (_c *MockOrdersRepository_CloseStaleScheduledOrders_Call) Return(uints []uint, err error) *MockOrdersRepository_CloseStaleScheduledOrders_Call {
+	_c.Call.Return(uints, err)
+	return _c
+}
+
+func (_c *MockOrdersRepository_CloseStaleScheduledOrders_Call) RunAndReturn(run func(ctx context.Context) ([]uint, error)) *MockOrdersRepository_CloseStaleScheduledOrders_Call {
+	_c.Call.Return(run)
 	return _c
 }
 
@@ -1343,6 +1406,68 @@ func (_c *MockOrdersRepository_GetPaymentByID_Call) RunAndReturn(run func(ctx co
 	return _c
 }
 
+// GetScheduledOrderIDsDue provides a mock function for the type MockOrdersRepository
+func (_mock *MockOrdersRepository) GetScheduledOrderIDsDue(ctx context.Context) ([]uint, error) {
+	ret := _mock.Called(ctx)
+
+	if len(ret) == 0 {
+		panic("no return value specified for GetScheduledOrderIDsDue")
+	}
+
+	var r0 []uint
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context) ([]uint, error)); ok {
+		return returnFunc(ctx)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context) []uint); ok {
+		r0 = returnFunc(ctx)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]uint)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context) error); ok {
+		r1 = returnFunc(ctx)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockOrdersRepository_GetScheduledOrderIDsDue_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GetScheduledOrderIDsDue'
+type MockOrdersRepository_GetScheduledOrderIDsDue_Call struct {
+	*mock.Call
+}
+
+// GetScheduledOrderIDsDue is a helper method to define mock.On call
+//   - ctx context.Context
+func (_e *MockOrdersRepository_Expecter) GetScheduledOrderIDsDue(ctx any) *MockOrdersRepository_GetScheduledOrderIDsDue_Call {
+	return &MockOrdersRepository_GetScheduledOrderIDsDue_Call{Call: _e.mock.On("GetScheduledOrderIDsDue", ctx)}
+}
+
+func (_c *MockOrdersRepository_GetScheduledOrderIDsDue_Call) Run(run func(ctx context.Context)) *MockOrdersRepository_GetScheduledOrderIDsDue_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		run(
+			arg0,
+		)
+	})
+	return _c
+}
+
+func (_c *MockOrdersRepository_GetScheduledOrderIDsDue_Call) Return(uints []uint, err error) *MockOrdersRepository_GetScheduledOrderIDsDue_Call {
+	_c.Call.Return(uints, err)
+	return _c
+}
+
+func (_c *MockOrdersRepository_GetScheduledOrderIDsDue_Call) RunAndReturn(run func(ctx context.Context) ([]uint, error)) *MockOrdersRepository_GetScheduledOrderIDsDue_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // GetTokensForOrders provides a mock function for the type MockOrdersRepository
 func (_mock *MockOrdersRepository) GetTokensForOrders(ctx context.Context, orderIDs []int) (map[int]string, error) {
 	ret := _mock.Called(ctx, orderIDs)
@@ -1711,6 +1836,123 @@ func (_c *MockOrdersRepository_UpdateOrdersUserKeyFromAccounts_Call) Return(err 
 }
 
 func (_c *MockOrdersRepository_UpdateOrdersUserKeyFromAccounts_Call) RunAndReturn(run func(ctx context.Context) error) *MockOrdersRepository_UpdateOrdersUserKeyFromAccounts_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// newMockexecer creates a new instance of mockexecer. It also registers a testing interface on the mock and a cleanup function to assert the mocks expectations.
+// The first argument is typically a *testing.T value.
+func newMockexecer(t interface {
+	mock.TestingT
+	Cleanup(func())
+}) *mockexecer {
+	if helper, ok := t.(interface{ Helper() }); ok {
+		helper.Helper()
+	}
+
+	mock := &mockexecer{}
+	mock.Mock.Test(t)
+
+	t.Cleanup(func() {
+		if helper, ok := t.(interface{ Helper() }); ok {
+			helper.Helper()
+		}
+		mock.AssertExpectations(t)
+	})
+
+	return mock
+}
+
+// mockexecer is an autogenerated mock type for the execer type
+type mockexecer struct {
+	mock.Mock
+}
+
+type mockexecer_Expecter struct {
+	mock *mock.Mock
+}
+
+func (_m *mockexecer) EXPECT() *mockexecer_Expecter {
+	return &mockexecer_Expecter{mock: &_m.Mock}
+}
+
+// Exec provides a mock function for the type mockexecer
+func (_mock *mockexecer) Exec(ctx context.Context, sql string, arguments ...any) (pgconn.CommandTag, error) {
+	var tmpRet mock.Arguments
+	if len(arguments) > 0 {
+		tmpRet = _mock.Called(ctx, sql, arguments)
+	} else {
+		tmpRet = _mock.Called(ctx, sql)
+	}
+	ret := tmpRet
+
+	if len(ret) == 0 {
+		panic("no return value specified for Exec")
+	}
+
+	var r0 pgconn.CommandTag
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, ...any) (pgconn.CommandTag, error)); ok {
+		return returnFunc(ctx, sql, arguments...)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, ...any) pgconn.CommandTag); ok {
+		r0 = returnFunc(ctx, sql, arguments...)
+	} else {
+		r0 = ret.Get(0).(pgconn.CommandTag)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, string, ...any) error); ok {
+		r1 = returnFunc(ctx, sql, arguments...)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// mockexecer_Exec_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'Exec'
+type mockexecer_Exec_Call struct {
+	*mock.Call
+}
+
+// Exec is a helper method to define mock.On call
+//   - ctx context.Context
+//   - sql string
+//   - arguments ...any
+func (_e *mockexecer_Expecter) Exec(ctx any, sql any, arguments ...any) *mockexecer_Exec_Call {
+	return &mockexecer_Exec_Call{Call: _e.mock.On("Exec",
+		append([]any{ctx, sql}, arguments...)...)}
+}
+
+func (_c *mockexecer_Exec_Call) Run(run func(ctx context.Context, sql string, arguments ...any)) *mockexecer_Exec_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 string
+		if args[1] != nil {
+			arg1 = args[1].(string)
+		}
+		var arg2 []any
+		var variadicArgs []any
+		if len(args) > 2 {
+			variadicArgs = args[2].([]any)
+		}
+		arg2 = variadicArgs
+		run(
+			arg0,
+			arg1,
+			arg2...,
+		)
+	})
+	return _c
+}
+
+func (_c *mockexecer_Exec_Call) Return(commandTag pgconn.CommandTag, err error) *mockexecer_Exec_Call {
+	_c.Call.Return(commandTag, err)
+	return _c
+}
+
+func (_c *mockexecer_Exec_Call) RunAndReturn(run func(ctx context.Context, sql string, arguments ...any) (pgconn.CommandTag, error)) *mockexecer_Exec_Call {
 	_c.Call.Return(run)
 	return _c
 }

@@ -36,6 +36,10 @@ const (
 	OrderStatusPending   = "pending"
 	OrderStatusRefunded  = "refunded"
 	OrderStatusSuccess   = "success"
+	// Pay-at-course-end: card saved, first charge on starting_date. Outside every
+	// status the monthly run, the skip rules and the membership checks look at.
+	OrderStatusScheduled          = "scheduled"
+	OrderStatusScheduledCancelled = "scheduled_cancelled"
 
 	OrderLanguageEnglish = "EN"
 	OrderLanguageHebrew  = "HE"

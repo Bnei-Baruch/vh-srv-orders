@@ -1,0 +1,374 @@
+package repo
+
+import (
+	"context"
+	"testing"
+	"time"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+	"github.com/aarondl/null/v9"
+
+	"github.com/Bnei-Baruch/vh-srv-orders/common"
+)
+
+// nextMonthTenth is a charge day safely in the future: the 10th of next month, UTC midnight.
+func nextMonthTenth() time.Time {
+	n := time.Now().UTC()
+	return time.Date(n.Year(), n.Month()+1, 10, 0, 0, 0, 0, time.UTC)
+}
+
+// chargeOnCoupon is a pay-at-course-end coupon: 3 benefit months from the charge month.
+func chargeOnCoupon(code string) Coupon {
+	c := percentCoupon(code, 3, 10)
+	c.ChargeOn = null.TimeFrom(nextMonthTenth())
+	c.RedeemUntil = c.ChargeOn.Time
+	return c
+}
+
+func scheduledReq(kc string) RequestOrder {
+	return RequestOrder{
+		UserKey:       null.StringFrom(kc),
+		Email:         null.StringFrom(kc + "@example.com"),
+		FirstName:     null.StringFrom("Test"),
+		LastName:      null.StringFrom("Student"),
+		Currency:      null.StringFrom(common.CurrencyNIS),
+		Organization:  null.StringFrom("ben2"),
+		OrderLanguage: null.StringFrom(common.OrderLanguageEnglish),
+	}
+}
+
+func accountForKey(t *testing.T, db *OrdersDB, ctx context.Context, kc string) int {
+	t.Helper()
+	id, err := db.CreateAccount(ctx, Account{Email: null.StringFrom(kc + "@example.com"), UserKey: null.StringFrom(kc)})
+	require.NoError(t, err)
+	return id
+}
+
+func activeCard(t *testing.T, db *OrdersDB, ctx context.Context, accountID int) int {
+	t.Helper()
+	id, err := db.CreateCardDetailsAndGetId(ctx, CardDetails{
+		AccountID: null.IntFrom(accountID), Token: null.StringFrom("CARD-TOKEN"), CCNumber: null.StringFrom("1234"),
+		CCExpDate: null.StringFrom("1230"), Active: null.BoolFrom(true),
+	})
+	require.NoError(t, err)
+	return id
+}
+
+// scheduledOrder inserts a scheduled order directly, on its own account.
+func scheduledOrder(t *testing.T, db *OrdersDB, ctx context.Context, kc string, chargeOn time.Time, withCard bool) int {
+	t.Helper()
+	accountID := accountForKey(t, db, ctx, kc)
+	o := Order{
+		AccountID: null.IntFrom(accountID), Status: null.StringFrom(common.OrderStatusScheduled),
+		Type: null.StringFrom(common.OrderTypeRecurring), ProductType: null.StringFrom(common.ProductTypeGlobalMembership),
+		Currency: null.StringFrom(common.CurrencyNIS), StartingDate: null.TimeFrom(chargeOn),
+		Amount: null.Float64From(0),
+	}
+	if withCard {
+		o.CardDetailsId = null.IntFrom(activeCard(t, db, ctx, accountID))
+	}
+	courseRedemption(t, db, ctx, kc, chargeOn)
+	return insertOrder(t, db, ctx, o, kc)
+}
+
+// courseRedemption gives kc a redemption of a coupon charging on chargeOn.
+func courseRedemption(t *testing.T, db *OrdersDB, ctx context.Context, kc string, chargeOn time.Time) {
+	t.Helper()
+	c := chargeOnCoupon("COURSE-" + kc + chargeOn.Format("-060102"))
+	c.ChargeOn = null.TimeFrom(chargeOn)
+	c.RedeemUntil = chargeOn
+	c.RedeemFrom = chargeOn.Add(-time.Hour)
+	insertRedemption(t, db, ctx, mustCreate(t, db, ctx, c).ID, kc, 0, 90, false)
+}
+
+func TestRedeemCoupon_ChargeOn_WindowStartsInChargeMonth(t *testing.T) {
+	db, ctx := newTestDB(t)
+	c := mustCreate(t, db, ctx, chargeOnCoupon("COURSE-AAAAA"))
+
+	r, err := db.RedeemCoupon(ctx, "kc-student", "COURSE-AAAAA", "IL")
+	require.NoError(t, err)
+
+	chargeOn := c.ChargeOn.Time.UTC()
+	assert.True(t, r.ChargeOn.Valid)
+	assert.True(t, chargeOn.Equal(r.ChargeOn.Time))
+	assert.Equal(t, time.Date(chargeOn.Year(), chargeOn.Month(), 1, 0, 0, 0, 0, time.UTC), r.BenefitStart.UTC())
+	assert.Equal(t, time.Date(chargeOn.Year(), chargeOn.Month()+3, 1, 0, 0, 0, 0, time.UTC), r.BenefitEnd.UTC())
+}
+
+func TestRedeemCoupon_ChargeOn_RefusesRecurringMember(t *testing.T) {
+	db, ctx := newTestDB(t)
+	mustCreate(t, db, ctx, chargeOnCoupon("COURSE-BBBBB"))
+	accountID := accountForKey(t, db, ctx, "kc-member")
+	insertOrder(t, db, ctx, renewableOrder(accountID, common.OrderStatusNoSuccess, time.Now().AddDate(-1, 0, 0)), "kc-member")
+
+	_, err := db.RedeemCoupon(ctx, "kc-member", "COURSE-BBBBB", "IL")
+	assert.ErrorIs(t, err, common.ErrCouponActiveMember)
+	n, err := db.CountCouponRedemptions(ctx, 1)
+	require.NoError(t, err)
+	assert.Zero(t, n, "the refused member must not use up a slot")
+}
+
+func TestRedeemCoupon_PlainCoupon_StillOpenToMembers(t *testing.T) {
+	db, ctx := newTestDB(t)
+	mustCreate(t, db, ctx, percentCoupon("PLAIN-AAAAA", 3, 10))
+	accountID := accountForKey(t, db, ctx, "kc-member")
+	insertOrder(t, db, ctx, renewableOrder(accountID, common.OrderStatusPaid, time.Now()), "kc-member")
+
+	r, err := db.RedeemCoupon(ctx, "kc-member", "PLAIN-AAAAA", "IL")
+	require.NoError(t, err)
+	assert.False(t, r.ChargeOn.Valid)
+}
+
+func TestCreateScheduledOrder_OrderWaitsForChargeDay(t *testing.T) {
+	db, ctx := newTestDB(t)
+	c := mustCreate(t, db, ctx, chargeOnCoupon("COURSE-CCCCC"))
+	_, err := db.RedeemCoupon(ctx, "kc-student", "COURSE-CCCCC", "IL")
+	require.NoError(t, err)
+
+	order, err := db.CreateScheduledOrder(ctx, scheduledReq("kc-student"))
+	require.NoError(t, err)
+	assert.Equal(t, common.OrderStatusScheduled, order.Status.String)
+	assert.Equal(t, common.OrderTypeRecurring, order.Type.String)
+	assert.Equal(t, common.ProductTypeGlobalMembership, order.ProductType.String)
+	assert.True(t, c.ChargeOn.Time.Equal(order.StartingDate.Time))
+	assert.False(t, order.PaymentDate.Valid)
+
+	again, err := db.CreateScheduledOrder(ctx, scheduledReq("kc-student"))
+	require.NoError(t, err)
+	assert.Equal(t, order.ID, again.ID, "a repeated call returns the open order, never a second one")
+}
+
+func TestCreateScheduledOrder_WithoutChargeOnRedemption(t *testing.T) {
+	db, ctx := newTestDB(t)
+	mustCreate(t, db, ctx, percentCoupon("PLAIN-BBBBB", 3, 10))
+	_, err := db.RedeemCoupon(ctx, "kc-student", "PLAIN-BBBBB", "IL")
+	require.NoError(t, err)
+
+	_, err = db.CreateScheduledOrder(ctx, scheduledReq("kc-student"))
+	assert.ErrorIs(t, err, common.ErrNoScheduledCoupon)
+}
+
+func TestCreateScheduledOrder_RefusesRecurringMember(t *testing.T) {
+	db, ctx := newTestDB(t)
+	mustCreate(t, db, ctx, chargeOnCoupon("COURSE-DDDDD"))
+	_, err := db.RedeemCoupon(ctx, "kc-student", "COURSE-DDDDD", "IL")
+	require.NoError(t, err)
+	accountID := accountForKey(t, db, ctx, "kc-student")
+	insertOrder(t, db, ctx, renewableOrder(accountID, common.OrderStatusPaid, time.Now()), "kc-student")
+
+	_, err = db.CreateScheduledOrder(ctx, scheduledReq("kc-student"))
+	assert.ErrorIs(t, err, common.ErrCouponActiveMember)
+}
+
+func TestScheduledOrder_InvisibleToMonthlyRunAndMembership(t *testing.T) {
+	db, ctx := newTestDB(t)
+	orderID := scheduledOrder(t, db, ctx, "kc-student", nextMonthTenth(), true)
+	now := time.Now()
+
+	_, err := db.FlagOrdersToRenew(ctx, int64(now.Month()), int64(now.Year()))
+	require.NoError(t, err)
+	assert.Empty(t, getOrderFlag(t, db, ctx, orderID), "the monthly run must not flag a scheduled order")
+	ids, err := db.GetOrderIDsToRenew(ctx)
+	require.NoError(t, err)
+	assert.NotContains(t, ids, uint(orderID))
+
+	member, err := db.HasPaidMembership(ctx, "kc-student@example.com")
+	require.NoError(t, err)
+	assert.False(t, member, "a scheduled order gives no access")
+}
+
+func TestGetScheduledOrderIDsDue_DueWithCardOnly(t *testing.T) {
+	db, ctx := newTestDB(t)
+	due := scheduledOrder(t, db, ctx, "kc-due", time.Now().Add(-time.Hour), true)
+	scheduledOrder(t, db, ctx, "kc-no-card", time.Now().Add(-time.Hour), false)
+	scheduledOrder(t, db, ctx, "kc-future", nextMonthTenth(), true)
+	cancelled := scheduledOrder(t, db, ctx, "kc-cancelled", time.Now().Add(-time.Hour), true)
+	_, err := db.pool.Exec(ctx, `UPDATE orders SET "Status" = $1 WHERE id = $2`, common.OrderStatusScheduledCancelled, cancelled)
+	require.NoError(t, err)
+
+	ids, err := db.GetScheduledOrderIDsDue(ctx)
+	require.NoError(t, err)
+	assert.Equal(t, []uint{uint(due)}, ids)
+}
+
+func TestCancelScheduledOrder_WithdrawsOrderCardAndRedemption(t *testing.T) {
+	db, ctx := newTestDB(t)
+	mustCreate(t, db, ctx, chargeOnCoupon("COURSE-EEEEE"))
+	_, err := db.RedeemCoupon(ctx, "kc-student", "COURSE-EEEEE", "IL")
+	require.NoError(t, err)
+	order, err := db.CreateScheduledOrder(ctx, scheduledReq("kc-student"))
+	require.NoError(t, err)
+	cardID := activeCard(t, db, ctx, order.AccountID.Int)
+	require.NoError(t, db.PatchOrderByID(ctx, Order{CardDetailsId: null.IntFrom(cardID)}, order.ID))
+
+	require.NoError(t, db.CancelScheduledOrder(ctx, order.ID, ""))
+
+	got, err := db.GetOrderByID(ctx, uint(order.ID))
+	require.NoError(t, err)
+	assert.Equal(t, common.OrderStatusScheduledCancelled, got.Status.String)
+	card, err := db.GetCardDetailById(ctx, cardID)
+	require.NoError(t, err)
+	assert.False(t, card.Active.Bool, "the saved card is switched off")
+	mine, err := db.GetMyCoupons(ctx, "kc-student")
+	require.NoError(t, err)
+	assert.Empty(t, mine, "the redemption is revoked")
+
+	assert.ErrorIs(t, db.CancelScheduledOrder(ctx, order.ID, ""), common.ErrNoRowsAffected, "only once")
+}
+
+func TestCancelScheduledOrder_LeavesOtherOrdersAlone(t *testing.T) {
+	db, ctx := newTestDB(t)
+	accountID := accountForKey(t, db, ctx, "kc-member")
+	paid := insertOrder(t, db, ctx, renewableOrder(accountID, common.OrderStatusPaid, time.Now()), "kc-member")
+
+	assert.ErrorIs(t, db.CancelScheduledOrder(ctx, paid, ""), common.ErrNoRowsAffected)
+	got, err := db.GetOrderByID(ctx, uint(paid))
+	require.NoError(t, err)
+	assert.Equal(t, common.OrderStatusPaid, got.Status.String)
+}
+
+func TestLoadRenewalData_FirstChargeTakesTheSavedCard(t *testing.T) {
+	db, ctx := newTestDB(t)
+	orderID := scheduledOrder(t, db, ctx, "kc-due", time.Now().Add(-time.Hour), true)
+
+	data, err := db.LoadRenewalData(ctx, uint(orderID))
+	require.NoError(t, err)
+	require.NotNil(t, data.Card)
+	assert.Equal(t, "CARD-TOKEN", data.Card.Token.String)
+	assert.False(t, data.PrevPayment.PelecardToken.Valid, "no earlier payment to copy from")
+}
+
+func TestLoadRenewalData_NoPaymentAndNoCard_StillFails(t *testing.T) {
+	db, ctx := newTestDB(t)
+	orderID := scheduledOrder(t, db, ctx, "kc-no-card", time.Now().Add(-time.Hour), false)
+
+	_, err := db.LoadRenewalData(ctx, uint(orderID))
+	assert.ErrorIs(t, err, common.ErrPrePayment)
+}
+
+func TestLoadRenewalData_CardWithoutPaidPayment_NotPayAtCourseEnd_StillFails(t *testing.T) {
+	db, ctx := newTestDB(t)
+	accountID := accountForKey(t, db, ctx, "kc-declined")
+	o := renewableOrder(accountID, common.OrderStatusNoSuccess, time.Now())
+	o.CardDetailsId = null.IntFrom(activeCard(t, db, ctx, accountID))
+	orderID := insertOrder(t, db, ctx, o, "kc-declined")
+
+	_, err := db.LoadRenewalData(ctx, uint(orderID))
+	assert.ErrorIs(t, err, common.ErrPrePayment, "a declined checkout with a card added later is not charged")
+}
+
+func TestGetOrderIDsWithPricingError_LeavesScheduledToChargeScheduled(t *testing.T) {
+	db, ctx := newTestDB(t)
+	orderID := scheduledOrder(t, db, ctx, "kc-due", time.Now().Add(-time.Hour), true)
+	require.NoError(t, db.FlagOrder(ctx, orderID, common.OrderFlagPricingError))
+
+	ids, err := db.GetOrderIDsWithPricingError(ctx)
+	require.NoError(t, err)
+	assert.NotContains(t, ids, uint(orderID))
+}
+
+func TestCloseStaleScheduledOrders_MemberMeanwhileOrRevokedCoupon(t *testing.T) {
+	db, ctx := newTestDB(t)
+	dueAt := time.Now().Add(-time.Hour)
+	member := scheduledOrder(t, db, ctx, "kc-member", dueAt, true)
+	order, err := db.GetOrderByID(ctx, uint(member))
+	require.NoError(t, err)
+	insertOrder(t, db, ctx, renewableOrder(order.AccountID.Int, common.OrderStatusPaid, time.Now()), "kc-member")
+	revoked := scheduledOrder(t, db, ctx, "kc-revoked", dueAt, true)
+	_, err = db.pool.Exec(ctx, `UPDATE coupon_redemptions SET revoked_at = now() WHERE keycloak_id = 'kc-revoked'`)
+	require.NoError(t, err)
+	fine := scheduledOrder(t, db, ctx, "kc-fine", dueAt, true)
+	scheduledOrder(t, db, ctx, "kc-future", nextMonthTenth(), true)
+
+	closed, err := db.CloseStaleScheduledOrders(ctx)
+	require.NoError(t, err)
+	assert.ElementsMatch(t, []uint{uint(member), uint(revoked)}, closed)
+	got, err := db.GetOrderByID(ctx, uint(member))
+	require.NoError(t, err)
+	assert.Equal(t, common.OrderStatusScheduledCancelled, got.Status.String, "closed, not merely skipped")
+	due, err := db.GetScheduledOrderIDsDue(ctx)
+	require.NoError(t, err)
+	assert.Equal(t, []uint{uint(fine)}, due)
+}
+
+func TestCreateScheduledOrder_LeftoverOrderMovesToNewChargeDay(t *testing.T) {
+	db, ctx := newTestDB(t)
+	leftover := scheduledOrder(t, db, ctx, "kc-student", time.Now().AddDate(0, -1, 0), true) // course A
+	c := mustCreate(t, db, ctx, chargeOnCoupon("COURSE-BBBBB"))
+	_, err := db.RedeemCoupon(ctx, "kc-student", "COURSE-BBBBB", "IL")
+	require.NoError(t, err)
+
+	order, err := db.CreateScheduledOrder(ctx, scheduledReq("kc-student"))
+	require.NoError(t, err)
+	assert.Equal(t, leftover, order.ID)
+	assert.True(t, c.ChargeOn.Time.Equal(order.StartingDate.Time), "charged on course B's day, not A's past one")
+	assert.False(t, order.CardDetailsId.Valid, "the card was checked against A's day; the page saves one again")
+}
+
+func TestCancelScheduledOrder_NotWhileChargeInFlight(t *testing.T) {
+	db, ctx := newTestDB(t)
+	orderID := scheduledOrder(t, db, ctx, "kc-due", time.Now().Add(-time.Hour), true)
+	var paymentID int
+	require.NoError(t, db.pool.QueryRow(ctx, `INSERT INTO payments ("OrderID", "PaymentStatus") VALUES ($1, $2) RETURNING id`,
+		orderID, common.PaymentStatusPending).Scan(&paymentID))
+
+	assert.ErrorIs(t, db.CancelScheduledOrder(ctx, orderID, ""), common.ErrNoRowsAffected, "the charge is running")
+
+	_, err := db.pool.Exec(ctx, `UPDATE payments SET "PaymentStatus" = $1 WHERE id = $2`, common.PaymentStatusFailed, paymentID)
+	require.NoError(t, err)
+	assert.NoError(t, db.CancelScheduledOrder(ctx, orderID, ""), "a declined student can still withdraw")
+}
+
+func TestCancelScheduledOrder_OnlyByItsMember(t *testing.T) {
+	db, ctx := newTestDB(t)
+	orderID := scheduledOrder(t, db, ctx, "kc-student", nextMonthTenth(), true)
+
+	assert.ErrorIs(t, db.CancelScheduledOrder(ctx, orderID, "kc-other"), common.ErrNoRowsAffected)
+	assert.NoError(t, db.CancelScheduledOrder(ctx, orderID, "kc-student"))
+}
+
+func TestCancelScheduledOrder_RevokesOnlyThisCourse(t *testing.T) {
+	db, ctx := newTestDB(t)
+	orderID := scheduledOrder(t, db, ctx, "kc-student", nextMonthTenth(), false)
+	courseRedemption(t, db, ctx, "kc-student", nextMonthTenth().AddDate(0, 2, 0)) // another course, not registered
+
+	require.NoError(t, db.CancelScheduledOrder(ctx, orderID, ""))
+	var active int
+	require.NoError(t, db.pool.QueryRow(ctx,
+		`SELECT COUNT(*) FROM coupon_redemptions WHERE keycloak_id = 'kc-student' AND revoked_at IS NULL`).Scan(&active))
+	assert.Equal(t, 1, active)
+}
+
+func TestCreateScheduledOrder_RepeatedSameDayKeepsTheCard(t *testing.T) {
+	db, ctx := newTestDB(t)
+	mustCreate(t, db, ctx, chargeOnCoupon("COURSE-FFFFF"))
+	_, err := db.RedeemCoupon(ctx, "kc-student", "COURSE-FFFFF", "IL")
+	require.NoError(t, err)
+	order, err := db.CreateScheduledOrder(ctx, scheduledReq("kc-student"))
+	require.NoError(t, err)
+	cardID := activeCard(t, db, ctx, order.AccountID.Int)
+	require.NoError(t, db.PatchOrderByID(ctx, Order{CardDetailsId: null.IntFrom(cardID)}, order.ID))
+
+	again, err := db.CreateScheduledOrder(ctx, scheduledReq("kc-student")) // page reload
+	require.NoError(t, err)
+	assert.Equal(t, cardID, again.CardDetailsId.Int, "same charge day: the saved card stays")
+}
+
+func TestFinalizeRenewal_DeclineLeavesCancelledScheduledOrder(t *testing.T) {
+	db, ctx := newTestDB(t)
+	orderID := scheduledOrder(t, db, ctx, "kc-due", time.Now().Add(-time.Hour), true)
+	data, err := db.LoadRenewalData(ctx, uint(orderID))
+	require.NoError(t, err)
+	payment, err := db.CreateRenewalPayment(ctx, data, 10, common.CurrencyNIS, "v2", null.JSON{}, "")
+	require.NoError(t, err)
+	_, err = db.pool.Exec(ctx, `UPDATE orders SET "Status" = $1 WHERE id = $2`, common.OrderStatusScheduledCancelled, orderID)
+	require.NoError(t, err) // cancelled while the charge ran
+
+	payment.Success = null.StringFrom("0")
+	payment.PaymentStatus = null.StringFrom(common.PaymentStatusFailed)
+	require.NoError(t, db.FinalizeRenewal(ctx, uint(orderID), payment))
+	got, err := db.GetOrderByID(ctx, uint(orderID))
+	require.NoError(t, err)
+	assert.Equal(t, common.OrderStatusScheduledCancelled, got.Status.String, "not turned into a nosuccess membership")
+}

@@ -16,29 +16,27 @@ import (
 )
 
 const couponColumns = `id, code, description, type, properties, enabled, redeem_from, redeem_until,
-	benefit_start, benefit_end, benefit_months, countries, max_redemptions, created_at, updated_at`
+	benefit_start, benefit_end, benefit_months, countries, max_redemptions, charge_on, created_at, updated_at`
 
 const couponColumnsC = `c.id, c.code, c.description, c.type, c.properties, c.enabled, c.redeem_from,
 	c.redeem_until, c.benefit_start, c.benefit_end, c.benefit_months, c.countries, c.max_redemptions,
-	c.created_at, c.updated_at`
+	c.charge_on, c.created_at, c.updated_at`
 
 func scanCoupon(row pgx.Row, c *Coupon) error {
 	return row.Scan(&c.ID, &c.Code, &c.Description, &c.Type, &c.Properties, &c.Enabled,
 		&c.RedeemFrom, &c.RedeemUntil, &c.BenefitStart, &c.BenefitEnd, &c.BenefitMonths,
-		&c.Countries, &c.MaxRedemptions, &c.CreatedAt, &c.UpdatedAt)
+		&c.Countries, &c.MaxRedemptions, &c.ChargeOn, &c.CreatedAt, &c.UpdatedAt)
 }
 
 func (o *OrdersDB) CreateCoupon(ctx context.Context, c Coupon) (*Coupon, error) {
-	err := o.pool.QueryRow(ctx,
+	err := scanCoupon(o.pool.QueryRow(ctx,
 		`INSERT INTO coupons (code, description, type, properties, enabled, redeem_from, redeem_until,
-			benefit_start, benefit_end, benefit_months, countries, max_redemptions)
-		 VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)
+			benefit_start, benefit_end, benefit_months, countries, max_redemptions, charge_on)
+		 VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)
 		 RETURNING `+couponColumns,
 		c.Code, c.Description, c.Type, c.Properties, c.Enabled, c.RedeemFrom, c.RedeemUntil,
-		c.BenefitStart, c.BenefitEnd, c.BenefitMonths, c.Countries, c.MaxRedemptions,
-	).Scan(&c.ID, &c.Code, &c.Description, &c.Type, &c.Properties, &c.Enabled,
-		&c.RedeemFrom, &c.RedeemUntil, &c.BenefitStart, &c.BenefitEnd, &c.BenefitMonths,
-		&c.Countries, &c.MaxRedemptions, &c.CreatedAt, &c.UpdatedAt)
+		c.BenefitStart, c.BenefitEnd, c.BenefitMonths, c.Countries, c.MaxRedemptions, c.ChargeOn,
+	), &c)
 	if err != nil {
 		var pgErr *pgconn.PgError
 		if errors.As(err, &pgErr) && pgErr.Code == "23505" {
@@ -85,7 +83,7 @@ func (o *OrdersDB) ListCoupons(ctx context.Context) ([]CouponListItem, error) {
 		c := &it.Coupon
 		if err := rows.Scan(&c.ID, &c.Code, &c.Description, &c.Type, &c.Properties, &c.Enabled,
 			&c.RedeemFrom, &c.RedeemUntil, &c.BenefitStart, &c.BenefitEnd, &c.BenefitMonths,
-			&c.Countries, &c.MaxRedemptions, &c.CreatedAt, &c.UpdatedAt,
+			&c.Countries, &c.MaxRedemptions, &c.ChargeOn, &c.CreatedAt, &c.UpdatedAt,
 			&it.RedemptionsCount, &it.BenefitsUntil); err != nil {
 			return nil, fmt.Errorf("rows.Scan: %w", err)
 		}
@@ -101,10 +99,10 @@ func (o *OrdersDB) UpdateCoupon(ctx context.Context, c Coupon) (*Coupon, error) 
 	err := scanCoupon(o.pool.QueryRow(ctx,
 		`UPDATE coupons SET code=$2, description=$3, type=$4, properties=$5, enabled=$6,
 			redeem_from=$7, redeem_until=$8, benefit_start=$9, benefit_end=$10, benefit_months=$11,
-			countries=$12, max_redemptions=$13, updated_at=now()
+			countries=$12, max_redemptions=$13, charge_on=$14, updated_at=now()
 		 WHERE id=$1 RETURNING `+couponColumns,
 		c.ID, c.Code, c.Description, c.Type, c.Properties, c.Enabled, c.RedeemFrom, c.RedeemUntil,
-		c.BenefitStart, c.BenefitEnd, c.BenefitMonths, c.Countries, c.MaxRedemptions), &out)
+		c.BenefitStart, c.BenefitEnd, c.BenefitMonths, c.Countries, c.MaxRedemptions, c.ChargeOn), &out)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil, common.ErrNoRowsAffected
@@ -253,12 +251,22 @@ func (o *OrdersDB) RedeemCoupon(ctx context.Context, keycloakID, code, country s
 		return nil, common.ErrCouponExhausted
 	}
 
-	start, end, err := coupon.BenefitWindow(c.BenefitMonths.Ptr(), timePtr(c.BenefitStart), timePtr(c.BenefitEnd), now)
+	// A pay-at-course-end coupon's months start in the charge month, and a
+	// member the monthly run already charges must not get a second order.
+	benefitFrom := now
+	if c.ChargeOn.Valid {
+		benefitFrom = c.ChargeOn.Time
+		if err := refuseMember(tx.QueryRow(ctx, hasRecurringMembershipSQL, keycloakID)); err != nil {
+			return nil, err
+		}
+	}
+
+	start, end, err := coupon.BenefitWindow(c.BenefitMonths.Ptr(), timePtr(c.BenefitStart), timePtr(c.BenefitEnd), benefitFrom)
 	if err != nil {
 		return nil, fmt.Errorf("coupon.BenefitWindow: %w", err)
 	}
 
-	r := CouponRedemption{CouponID: c.ID, KeycloakID: keycloakID}
+	r := CouponRedemption{CouponID: c.ID, KeycloakID: keycloakID, ChargeOn: c.ChargeOn}
 	err = tx.QueryRow(ctx,
 		`INSERT INTO coupon_redemptions (coupon_id, keycloak_id, benefit_start, benefit_end)
 		 VALUES ($1,$2,$3,$4) RETURNING id, redeemed_at, benefit_start, benefit_end`,

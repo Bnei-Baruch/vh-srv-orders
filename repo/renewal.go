@@ -2,12 +2,14 @@ package repo
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"strconv"
 	"time"
 
 	"github.com/aarondl/null/v9"
+	"github.com/jackc/pgx/v5"
 
 	"github.com/Bnei-Baruch/vh-srv-orders/common"
 )
@@ -31,6 +33,12 @@ func (o *OrdersDB) LoadRenewalData(ctx context.Context, orderID uint) (*RenewalD
 	}
 
 	prevPayment, err := o.getPaymentForOrderID(ctx, orderID)
+	// A pay-at-course-end order has no paid payment before its first charge
+	// (or its retries); the token comes from its saved card. charge-scheduled
+	// closed the ones whose coupon no longer holds before loading them.
+	if errors.Is(err, pgx.ErrNoRows) && order.Status.String == common.OrderStatusScheduled && !order.CardDetailsId.IsZero() {
+		prevPayment, err = &Payment{}, nil
+	}
 	if err != nil {
 		return nil, fmt.Errorf("%w: o.getPaymentForOrderID: %w", common.ErrPrePayment, err)
 	}
@@ -136,8 +144,11 @@ func (o *OrdersDB) FinalizeRenewal(ctx context.Context, orderID uint, payment *P
 		_, err = tx.Exec(ctx, `UPDATE orders SET "Status"=$1, "PaymentDate"=$2, updated_at=$3 WHERE id = $4`,
 			common.OrderStatusPaid, now, now, payment.OrderID.Int)
 	} else {
-		_, err = tx.Exec(ctx, `UPDATE orders SET "Status"=$1, updated_at=$2 WHERE id = $3`,
-			common.OrderStatusNoSuccess, now, payment.OrderID.Int)
+		// A declined first charge leaves a scheduled order (or one cancelled while
+		// it ran) as it is: nosuccess counts as a membership, and this member
+		// has never paid.
+		_, err = tx.Exec(ctx, `UPDATE orders SET "Status"=$1, updated_at=$2 WHERE id = $3 AND "Status" NOT IN ($4, $5)`,
+			common.OrderStatusNoSuccess, now, payment.OrderID.Int, common.OrderStatusScheduled, common.OrderStatusScheduledCancelled)
 	}
 	if err != nil {
 		return fmt.Errorf("%w: tx.Exec [update order status]: %w", common.ErrPostPayment, err)

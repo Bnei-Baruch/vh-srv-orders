@@ -6,9 +6,9 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/aarondl/null/v9"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
-	"github.com/aarondl/null/v9"
 
 	"github.com/Bnei-Baruch/vh-srv-orders/common"
 	"github.com/Bnei-Baruch/vh-srv-orders/events"
@@ -99,17 +99,34 @@ func (o *OrdersDB) rescheduleOpenOrder(ctx context.Context, keycloakID string, c
 	return o.GetOrderByID(ctx, id)
 }
 
+// scheduledRetryDays is how long a declined first charge is retried daily.
+const scheduledRetryDays = 14
+
 // CloseStaleScheduledOrders closes due scheduled orders that must never be
 // charged: the member meanwhile bought a membership the monthly run charges,
-// or the course redemption was revoked. Merely skipped, such an order would be
-// charged the day that membership ends.
+// the course redemption was revoked, no card was saved by the charge day, or
+// the card kept declining for scheduledRetryDays. Merely skipped, such an
+// order would be charged the day that membership ends. The last two give
+// their coupon slot back; a member keeps the coupon on their own order.
 func (o *OrdersDB) CloseStaleScheduledOrders(ctx context.Context) ([]uint, error) {
 	rows, err := o.pool.Query(ctx,
-		`UPDATE orders s SET "Status" = $2, updated_at = now()
-		 WHERE s."Status" = $1 AND s.starting_date <= now() AND s.deleted_at IS NULL
-			AND (EXISTS (`+memberOrderSQL+` AND m."AccountID" = s."AccountID")
-				OR NOT EXISTS (`+courseRedemptionSQL+`))
-		 RETURNING s.id`, common.OrderStatusScheduled, common.OrderStatusScheduledCancelled)
+		`WITH closed AS (
+			UPDATE orders s SET "Status" = $2, updated_at = now()
+			WHERE s."Status" = $1 AND s.starting_date <= now() AND s.deleted_at IS NULL
+				AND (EXISTS (`+memberOrderSQL+` AND m."AccountID" = s."AccountID")
+					OR NOT EXISTS (`+courseRedemptionSQL+`)
+					OR s.card_details_id IS NULL
+					OR s.starting_date <= now() - make_interval(days => $3))
+			RETURNING s.id, s."AccountID", s.starting_date
+		), revoked AS (
+			UPDATE coupon_redemptions r SET revoked_at = now()
+			FROM closed s, accounts a, coupons c
+			WHERE a.id = s."AccountID" AND r.keycloak_id = a."UserKey" AND r.revoked_at IS NULL
+				AND c.id = r.coupon_id AND c.charge_on = s.starting_date
+				AND NOT EXISTS (`+memberOrderSQL+` AND m."AccountID" = s."AccountID")
+		)
+		SELECT id FROM closed`,
+		common.OrderStatusScheduled, common.OrderStatusScheduledCancelled, scheduledRetryDays)
 	if err != nil {
 		return nil, fmt.Errorf("o.pool.Query: %w", err)
 	}

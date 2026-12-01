@@ -510,8 +510,6 @@ func (o *CouponAPI) handleRedeemCoupon(c *gin.Context) {
 			c.JSON(http.StatusConflict, gin.H{"error": err.Error(), "code": common.CodeCouponAlreadyRedeemed})
 		case errors.Is(err, common.ErrCouponExhausted):
 			c.JSON(http.StatusConflict, gin.H{"error": err.Error(), "code": common.CodeCouponExhausted})
-		case errors.Is(err, common.ErrCouponActiveMember):
-			c.JSON(http.StatusConflict, gin.H{"error": err.Error(), "code": common.CodeCouponActiveMember})
 		default:
 			c.Status(http.StatusInternalServerError)
 			_ = c.Error(fmt.Errorf("repo.RedeemCoupon: %w", err))

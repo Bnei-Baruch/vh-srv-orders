@@ -136,7 +136,7 @@ func (o *CouponAPI) handleCreateCoupon(c *gin.Context) {
 		ChargeOn:       chargeOn,
 	}
 
-	if err := validateCoupon(newCoupon); err != nil {
+	if err := validateCoupon(newCoupon, true); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}
@@ -332,7 +332,7 @@ func (o *CouponAPI) handleUpdateCoupon(c *gin.Context) {
 		return
 	}
 
-	if err := validateCoupon(*existing); err != nil {
+	if err := validateCoupon(*existing, req.ChargeOn != nil); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}
@@ -544,7 +544,11 @@ func (o *CouponAPI) accountCountry(c *gin.Context, keycloakID string) (string, e
 }
 
 // validateCoupon runs the pure domain validation (design §1) on a repo coupon.
-func validateCoupon(c repo.Coupon) error {
+// A charge day being set must not have started: nobody could register for it.
+func validateCoupon(c repo.Coupon, chargeOnSet bool) error {
+	if chargeOnSet && c.ChargeOn.Valid && !c.ChargeOn.Time.After(time.Now()) {
+		return fmt.Errorf("charge_on must be after today (UTC)")
+	}
 	var p repo.CouponProperties
 	if c.Properties.Valid && len(c.Properties.JSON) > 0 {
 		if err := json.Unmarshal(c.Properties.JSON, &p); err != nil {

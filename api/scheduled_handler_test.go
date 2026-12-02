@@ -134,6 +134,17 @@ func TestCoupon_ChargeOn_RedeemUntilAfterIt_Rejected(t *testing.T) {
 	assert.Contains(t, got["error"], "redeem_until must not be after charge_on")
 }
 
+func TestCoupon_ChargeOn_Started_Rejected(t *testing.T) {
+	a := NewTestApp(t)
+	defer CloseTestApp(a)
+	req := percentCreateReq("COURSE", 50, 3, 25)
+	req.ChargeOn = time.Now().UTC().Format("2006-01-02") // today's UTC day has already started
+	req.RedeemUntil = ""
+
+	got := POST_ROOT(t, a, "/v2/coupon/", req, http.StatusBadRequest)
+	assert.Contains(t, got["error"], "charge_on must be after today (UTC)")
+}
+
 func TestCardValidOn(t *testing.T) {
 	day := time.Date(2026, 12, 10, 0, 0, 0, 0, time.UTC)
 	assert.True(t, cardValidOn("1226", day), "good through the end of its month")

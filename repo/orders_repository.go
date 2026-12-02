@@ -36,6 +36,7 @@ type OrdersRepository interface {
 	GetOrderIDsWithPricingError(ctx context.Context) ([]uint, error)
 	GetScheduledOrderIDsDue(ctx context.Context) ([]uint, error)
 	CloseStaleScheduledOrders(ctx context.Context) ([]uint, error)
+	GetBlockedScheduledOrderIDs(ctx context.Context) ([]uint, error)
 	MarkResolvedForRenew(ctx context.Context, orderIDs []uint) error
 	GetTokensForOrders(ctx context.Context, orderIDs []int) (map[int]string, error)
 	ClearAllFlags(ctx context.Context) error

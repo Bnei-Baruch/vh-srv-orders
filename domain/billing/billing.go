@@ -137,6 +137,11 @@ func (s *BillingService) RetryPricingErrors(ctx context.Context, maxWorkers int)
 // decline it stays scheduled, without access, and is tried again the next day.
 // Due orders that must never be charged are closed first.
 func (s *BillingService) ChargeScheduled(ctx context.Context, maxWorkers int) (int, error) {
+	if blocked, err := s.repo.GetBlockedScheduledOrderIDs(ctx); err != nil || len(blocked) > 0 {
+		err = fmt.Errorf("scheduled orders %v held by an unsettled payment: %w", blocked, err)
+		utils.LogFor(ctx).Error("Blocked scheduled orders", slog.Any("err", err))
+		utils.SentryFor(ctx).CaptureException(err)
+	}
 	closed, err := s.repo.CloseStaleScheduledOrders(ctx)
 	if err != nil {
 		return 0, fmt.Errorf("CloseStaleScheduledOrders: %w", err)

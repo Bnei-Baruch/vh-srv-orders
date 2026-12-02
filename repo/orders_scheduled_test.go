@@ -401,10 +401,13 @@ func TestGetScheduledOrderIDsDue_NotAfterAnUnsettledCharge(t *testing.T) {
 
 	due, err := db.GetScheduledOrderIDsDue(ctx)
 	require.NoError(t, err)
-	assert.Empty(t, due, "the card may have been charged already; reconcile settles it")
+	assert.Empty(t, due, "the card may have been charged already: not charged again")
 	closed, err := db.CloseStaleScheduledOrders(ctx)
 	require.NoError(t, err)
-	assert.Empty(t, closed, "nor closed, so reconcile finds it with its card")
+	assert.Empty(t, closed, "nor closed, so its card stays for whoever settles it")
+	blocked, err := db.GetBlockedScheduledOrderIDs(ctx)
+	require.NoError(t, err)
+	assert.Equal(t, []uint{uint(orderID)}, blocked, "reported daily for staff to settle")
 }
 
 func TestCloseStaleScheduledOrders_CouponNoLongerPrices(t *testing.T) {

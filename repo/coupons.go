@@ -232,6 +232,17 @@ func (o *OrdersDB) RedeemCoupon(ctx context.Context, keycloakID, code, country s
 		return nil, fmt.Errorf("tx.QueryRow.Scan: %w", err)
 	}
 
+	// Already redeemed: say so, with the charge day, even once the coupon is
+	// full or closed, so the page may resume registering.
+	var mine bool
+	if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM coupon_redemptions WHERE coupon_id = $1 AND keycloak_id = $2)`,
+		c.ID, keycloakID).Scan(&mine); err != nil {
+		return nil, fmt.Errorf("tx.QueryRow mine: %w", err)
+	}
+	if mine {
+		return &CouponRedemption{CouponID: c.ID, KeycloakID: keycloakID, ChargeOn: c.ChargeOn}, common.ErrCouponAlreadyRedeemed
+	}
+
 	now := time.Now()
 	if !c.Enabled || now.Before(c.RedeemFrom) || now.After(c.RedeemUntil) {
 		return nil, common.ErrCouponInvalid
@@ -270,10 +281,6 @@ func (o *OrdersDB) RedeemCoupon(ctx context.Context, keycloakID, code, country s
 		c.ID, keycloakID, start, end,
 	).Scan(&r.ID, &r.RedeemedAt, &r.BenefitStart, &r.BenefitEnd)
 	if err != nil {
-		var pgErr *pgconn.PgError
-		if errors.As(err, &pgErr) && pgErr.Code == "23505" {
-			return &r, common.ErrCouponAlreadyRedeemed // r.ChargeOn: the page may resume registering
-		}
 		return nil, fmt.Errorf("tx.QueryRow insert: %w", err)
 	}
 

@@ -91,6 +91,18 @@ func TestScheduled_Register_WithoutCourseCoupon(t *testing.T) {
 	assert.Equal(t, common.CodeNoScheduledCoupon, got["code"])
 }
 
+func TestScheduled_OwnerPatch_Refused(t *testing.T) {
+	a := NewTestApp(t)
+	defer CloseTestApp(a)
+	ensureUserAccount(t, a)
+	_, code := createCourseCoupon(t, a)
+	POST(t, a, "/v2/coupon/redeem", map[string]string{"code": code}, http.StatusCreated)
+	orderID := int(registerScheduled(t, a, http.StatusCreated)["data"].(map[string]interface{})["ID"].(float64))
+
+	do(t, a, "PATCH", "/v2/order/"+strconv.Itoa(orderID), map[string]string{"Status": common.OrderStatusCancelled},
+		http.StatusConflict, DoOptions{})
+}
+
 func TestScheduled_Cancel_SomeoneElsesOrder_NotFound(t *testing.T) {
 	a := NewTestApp(t)
 	defer CloseTestApp(a)

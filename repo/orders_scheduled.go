@@ -148,6 +148,19 @@ func (o *OrdersDB) GetScheduledOrderIDsDue(ctx context.Context) ([]uint, error) 
 	return pgx.CollectRows(rows, pgx.RowTo[uint])
 }
 
+// GetBlockedScheduledOrderIDs lists due scheduled orders held back by a pending
+// payment from an earlier run: its card may have been charged, so only staff
+// can settle it (check Pelecard, then reconcile or fail the payment).
+func (o *OrdersDB) GetBlockedScheduledOrderIDs(ctx context.Context) ([]uint, error) {
+	rows, err := o.pool.Query(ctx,
+		`SELECT id FROM orders s WHERE "Status" = $1 AND starting_date <= now() AND deleted_at IS NULL
+			AND EXISTS (`+unsettledChargeSQL+`) ORDER BY id`, common.OrderStatusScheduled)
+	if err != nil {
+		return nil, fmt.Errorf("o.pool.Query: %w", err)
+	}
+	return pgx.CollectRows(rows, pgx.RowTo[uint])
+}
+
 // CancelScheduledOrder withdraws a registration before its charge day: the
 // order leaves scheduled and its card is switched off. The redemption stays,
 // so the member may register again. From the charge day on, when

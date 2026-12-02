@@ -465,6 +465,8 @@ func TestChargeScheduled_NoneDue(t *testing.T) {
 	mockRepo := mocks.NewMockOrdersRepository(t)
 	service := NewBillingService(mockRepo, pelecardmock.NewMockPelecardAPI(t), nil, nil, nil)
 
+	mockRepo.EXPECT().GetBlockedScheduledOrderIDs(ctx).Return(nil, nil)
+
 	mockRepo.EXPECT().CloseStaleScheduledOrders(ctx).Return(nil, nil)
 	mockRepo.EXPECT().GetScheduledOrderIDsDue(ctx).Return([]uint{}, nil)
 
@@ -478,6 +480,8 @@ func TestChargeScheduled_GetOrdersError(t *testing.T) {
 	mockRepo := mocks.NewMockOrdersRepository(t)
 	service := NewBillingService(mockRepo, pelecardmock.NewMockPelecardAPI(t), nil, nil, nil)
 
+	mockRepo.EXPECT().GetBlockedScheduledOrderIDs(ctx).Return(nil, nil)
+
 	mockRepo.EXPECT().CloseStaleScheduledOrders(ctx).Return(nil, nil)
 	mockRepo.EXPECT().GetScheduledOrderIDsDue(ctx).Return(nil, errors.New("db error"))
 
@@ -489,6 +493,8 @@ func TestChargeScheduled_PricingFailureFlaggedNotCharged(t *testing.T) {
 	ctx := context.Background()
 	mockRepo := mocks.NewMockOrdersRepository(t)
 	service := NewBillingService(mockRepo, pelecardmock.NewMockPelecardAPI(t), nil, nil, nil)
+
+	mockRepo.EXPECT().GetBlockedScheduledOrderIDs(ctx).Return(nil, nil)
 
 	mockRepo.EXPECT().CloseStaleScheduledOrders(ctx).Return(nil, nil)
 	mockRepo.EXPECT().GetScheduledOrderIDsDue(ctx).Return([]uint{7}, nil)
@@ -504,6 +510,8 @@ func TestChargeScheduled_CloseStaleError(t *testing.T) {
 	ctx := context.Background()
 	mockRepo := mocks.NewMockOrdersRepository(t)
 	service := NewBillingService(mockRepo, pelecardmock.NewMockPelecardAPI(t), nil, nil, nil)
+
+	mockRepo.EXPECT().GetBlockedScheduledOrderIDs(ctx).Return(nil, nil)
 
 	mockRepo.EXPECT().CloseStaleScheduledOrders(ctx).Return(nil, errors.New("db error"))
 

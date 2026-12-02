@@ -445,3 +445,19 @@ func TestCloseStaleScheduledOrders_CouponNoLongerPrices(t *testing.T) {
 	require.NoError(t, err)
 	assert.ElementsMatch(t, []uint{uint(disabled), uint(ended)}, closed, "closed rather than charged at full price")
 }
+
+// An old order whose account lost its UserKey (migration 28: '' → NULL) is
+// still the member's through orders.userkey.
+func TestGetAllOrders_KeycloakID_MatchesOrderUserKey(t *testing.T) {
+	db, ctx := newTestDB(t)
+	var acc int
+	require.NoError(t, db.pool.QueryRow(ctx, `INSERT INTO accounts ("Email") VALUES ('old@test.test') RETURNING id`).Scan(&acc))
+	_, err := db.pool.Exec(ctx, `INSERT INTO orders ("AccountID", userkey, "Status", "Amount", "Type", "ProductType", updated_at)
+		VALUES ($1, 'kc-old', 'paid', 0, 'recurring', 'globalmembership', now() - interval '1 second')`, acc)
+	require.NoError(t, err)
+
+	to := time.Now().Add(time.Hour)
+	orders, err := db.GetAllOrders(ctx, 0, 10, nil, &to, "", "", "", "", "", 0, "kc-old", "", "")
+	require.NoError(t, err)
+	assert.Len(t, *orders, 1)
+}

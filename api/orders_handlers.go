@@ -101,18 +101,22 @@ func (o *OrdersAPI) handleOrderUpdateByID(c *gin.Context) {
 			c.Status(http.StatusForbidden)
 			return
 		}
-		// A course registration changes only through cancel-scheduled, which
-		// guards the charge day and switches the card off.
-		order, err := o.repo.GetOrderByID(c.Request.Context(), uint(id))
-		if err != nil {
-			c.Status(http.StatusInternalServerError)
-			_ = c.Error(fmt.Errorf("repo.GetOrderByID: %w", err))
-			return
-		}
-		if order.Status.String == common.OrderStatusScheduled || order.Status.String == common.OrderStatusScheduledCancelled {
-			c.JSON(http.StatusConflict, gin.H{"error": "a course registration is cancelled through /v2/order/:id/cancel-scheduled"})
-			return
-		}
+	}
+	// A course registration changes only through cancel-scheduled, which
+	// guards the charge day and switches the card off.
+	order, err := o.repo.GetOrderByID(c.Request.Context(), uint(id))
+	if errors.Is(err, pgx.ErrNoRows) {
+		c.Status(http.StatusNotFound)
+		return
+	}
+	if err != nil {
+		c.Status(http.StatusInternalServerError)
+		_ = c.Error(fmt.Errorf("repo.GetOrderByID: %w", err))
+		return
+	}
+	if order.Status.String == common.OrderStatusScheduled || order.Status.String == common.OrderStatusScheduledCancelled {
+		c.JSON(http.StatusConflict, gin.H{"error": "a course registration is cancelled through /v2/order/:id/cancel-scheduled"})
+		return
 	}
 
 	err = o.repo.PatchOrderByID(c.Request.Context(), req, id)

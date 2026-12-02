@@ -144,11 +144,11 @@ func (o *OrdersDB) FinalizeRenewal(ctx context.Context, orderID uint, payment *P
 		_, err = tx.Exec(ctx, `UPDATE orders SET "Status"=$1, "PaymentDate"=$2, updated_at=$3 WHERE id = $4`,
 			common.OrderStatusPaid, now, now, payment.OrderID.Int)
 	} else {
-		// A declined first charge leaves a scheduled order (or one cancelled while
-		// it ran) as it is: nosuccess counts as a membership, and this member
-		// has never paid.
-		_, err = tx.Exec(ctx, `UPDATE orders SET "Status"=$1, updated_at=$2 WHERE id = $3 AND "Status" NOT IN ($4, $5)`,
-			common.OrderStatusNoSuccess, now, payment.OrderID.Int, common.OrderStatusScheduled, common.OrderStatusScheduledCancelled)
+		// A decline never overwrites a cancel, and leaves a scheduled order as it
+		// is: nosuccess counts as a membership, and this member has not paid.
+		_, err = tx.Exec(ctx, `UPDATE orders SET "Status"=$1, updated_at=$2 WHERE id = $3 AND "Status" NOT IN ($4, $5, $6)`,
+			common.OrderStatusNoSuccess, now, payment.OrderID.Int,
+			common.OrderStatusScheduled, common.OrderStatusScheduledCancelled, common.OrderStatusCancelled)
 	}
 	if err != nil {
 		return fmt.Errorf("%w: tx.Exec [update order status]: %w", common.ErrPostPayment, err)

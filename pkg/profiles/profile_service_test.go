@@ -430,7 +430,6 @@ func TestProfileServiceAPI_GetProfileByKeycloakID_OtherError(t *testing.T) {
 	assert.EqualError(t, err, "internal server error")
 }
 
-// Helper function to create a test ProfileServiceAPI with a test server URL
 // A service that accepts the connection and never answers must fail the call
 // once requestTimeout passes, not hold the caller forever.
 func TestProfileServiceAPI_GivesUpOnAServiceThatNeverAnswers(t *testing.T) {
@@ -457,6 +456,7 @@ func TestProfileServiceAPI_GivesUpOnAServiceThatNeverAnswers(t *testing.T) {
 	assert.Less(t, time.Since(start), 5*time.Second)
 }
 
+// Helper function to create a test ProfileServiceAPI with a test server URL
 func newTestProfileServiceAPI(serverURL string, tokenSource keycloak.TokenSource) *ProfileServiceAPI {
 	client := resty.New()
 	client.SetBaseURL(serverURL)

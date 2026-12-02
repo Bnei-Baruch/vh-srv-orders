@@ -76,10 +76,15 @@ func NewEventListener() (*EventListener, error) {
 		return nil, fmt.Errorf("jetstream.CreateOrUpdateConsumer: %w", err)
 	}
 
-	el.queue = make(chan Event, 2^10)
+	el.queue = make(chan Event, eventQueueSize)
 	el.handlers = make([]EventHandler, 0)
 	return el, nil
 }
+
+// eventQueueSize is how many profile events the listener buffers between
+// receiving and handling them. It used to be written 2^10, which in Go is XOR
+// and made a buffer of 8.
+const eventQueueSize = 1 << 10
 
 func (el *EventListener) Run() error {
 	var err error

@@ -96,6 +96,27 @@ func TestRedeemCoupon_ChargeOn_WindowStartsInChargeMonth(t *testing.T) {
 	assert.Equal(t, time.Date(chargeOn.Year(), chargeOn.Month()+3, 1, 0, 0, 0, 0, time.UTC), r.BenefitEnd.UTC())
 }
 
+// A retry after a failed registration still gets the charge day once the
+// coupon is full (its own redemption counts) or its redeem window closed.
+func TestRedeemCoupon_ChargeOn_RetryWhenFullOrClosed(t *testing.T) {
+	db, ctx := newTestDB(t)
+	c := chargeOnCoupon("COURSE-FULLX")
+	c.MaxRedemptions = 1
+	chargeOn := mustCreate(t, db, ctx, c).ChargeOn.Time
+	_, err := db.RedeemCoupon(ctx, "kc-student", "COURSE-FULLX", "IL")
+	require.NoError(t, err)
+
+	r, err := db.RedeemCoupon(ctx, "kc-student", "COURSE-FULLX", "IL")
+	assert.ErrorIs(t, err, common.ErrCouponAlreadyRedeemed, "full")
+	assert.True(t, chargeOn.Equal(r.ChargeOn.Time))
+
+	_, err = db.pool.Exec(ctx, `UPDATE coupons SET redeem_until = now() - interval '1 hour' WHERE code = $1`, c.Code)
+	require.NoError(t, err)
+	r, err = db.RedeemCoupon(ctx, "kc-student", "COURSE-FULLX", "IL")
+	assert.ErrorIs(t, err, common.ErrCouponAlreadyRedeemed, "closed")
+	assert.True(t, chargeOn.Equal(r.ChargeOn.Time))
+}
+
 func TestRedeemCoupon_ChargeOn_MemberGetsItOnTheirOrder(t *testing.T) {
 	db, ctx := newTestDB(t)
 	c := mustCreate(t, db, ctx, chargeOnCoupon("COURSE-BBBBB"))

@@ -3,6 +3,8 @@ package common
 const (
 	ServiceName = "vh-srv-orders"
 
+	ScheduledRetryDays = 14 // how long a declined first course charge is retried daily
+
 	CtxEventBuilder = "EVENT_BUILDER"
 	CtxRequestID    = "REQUEST_ID"
 	CtxLogger       = "LOGGER"

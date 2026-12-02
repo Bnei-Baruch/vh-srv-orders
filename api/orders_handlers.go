@@ -219,9 +219,10 @@ func (o *OrdersAPI) handleOrdersUpdateToken(c *gin.Context) {
 		return
 	}
 
-	// A pay-at-course-end order is first charged on its starting date, so a card
-	// that expires before then would only be declined on that day.
-	if order.Status.String == common.OrderStatusScheduled && !cardValidOn(req.CardExp, order.StartingDate.Time) {
+	// A pay-at-course-end order is first charged on its starting date and retried
+	// for ScheduledRetryDays, so the card must last through the retries.
+	if order.Status.String == common.OrderStatusScheduled &&
+		!cardValidOn(req.CardExp, order.StartingDate.Time.AddDate(0, 0, common.ScheduledRetryDays)) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "the card expires before the first charge", "code": common.CodeCardExpiresTooSoon})
 		return
 	}

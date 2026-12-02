@@ -53,6 +53,23 @@ func saveCard(t *testing.T, a *App, orderID int, exp string, expectedCode int) g
 	}, expectedCode)
 }
 
+// A card must last through the retries after the charge day, not just that day.
+func TestScheduled_SaveCard_CoversRetryDays(t *testing.T) {
+	a := NewTestApp(t)
+	defer CloseTestApp(a)
+	ensureUserAccount(t, a)
+	_, code := createCourseCoupon(t, a)
+	POST(t, a, "/v2/coupon/redeem", map[string]string{"code": code}, http.StatusCreated)
+	orderID := int(registerScheduled(t, a, http.StatusCreated)["data"].(map[string]interface{})["ID"].(float64))
+	day := courseEnd().AddDate(0, 0, 15) // the 25th: retries run into next month
+	_, err := a.testPool(t).Exec(context.Background(), `UPDATE orders SET starting_date = $1 WHERE id = $2`, day, orderID)
+	require.NoError(t, err)
+
+	got := saveCard(t, a, orderID, day.Format("0106"), http.StatusBadRequest)
+	assert.Equal(t, common.CodeCardExpiresTooSoon, got["code"])
+	saveCard(t, a, orderID, day.AddDate(0, 1, 0).Format("0106"), http.StatusOK)
+}
+
 func TestScheduled_RedeemRegisterSaveCardCancel(t *testing.T) {
 	a := NewTestApp(t)
 	defer CloseTestApp(a)

@@ -98,13 +98,10 @@ func (o *OrdersDB) rescheduleOpenOrder(ctx context.Context, keycloakID string, c
 	return o.GetOrderByID(ctx, id)
 }
 
-// scheduledRetryDays is how long a declined first charge is retried daily.
-const scheduledRetryDays = 14
-
 // CloseStaleScheduledOrders closes due scheduled orders that must never be
 // charged: the member meanwhile bought a membership the monthly run charges,
 // the course redemption was revoked, no card was saved by the charge day, or
-// the card kept declining for scheduledRetryDays. Merely skipped, such an
+// the card kept declining for common.ScheduledRetryDays. Merely skipped, such an
 // order would be charged the day that membership ends. Their cards are
 // switched off, as on a cancel.
 func (o *OrdersDB) CloseStaleScheduledOrders(ctx context.Context) ([]uint, error) {
@@ -122,7 +119,7 @@ func (o *OrdersDB) CloseStaleScheduledOrders(ctx context.Context) ([]uint, error
 			UPDATE card_details d SET active = false FROM closed WHERE d.id = closed.card_details_id
 		)
 		SELECT id FROM closed`,
-		common.OrderStatusScheduled, common.OrderStatusScheduledCancelled, scheduledRetryDays)
+		common.OrderStatusScheduled, common.OrderStatusScheduledCancelled, common.ScheduledRetryDays)
 	if err != nil {
 		return nil, fmt.Errorf("o.pool.Query: %w", err)
 	}

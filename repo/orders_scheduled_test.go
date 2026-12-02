@@ -319,7 +319,7 @@ func TestCloseStaleScheduledOrders_MemberMeanwhileOrRevokedCoupon(t *testing.T) 
 func TestCloseStaleScheduledOrders_NoCardOrDecliningTooLong(t *testing.T) {
 	db, ctx := newTestDB(t)
 	noCard := scheduledOrder(t, db, ctx, "kc-nocard", time.Now().Add(-time.Hour), false)
-	declining := scheduledOrder(t, db, ctx, "kc-declining", time.Now().AddDate(0, 0, -scheduledRetryDays-1), true)
+	declining := scheduledOrder(t, db, ctx, "kc-declining", time.Now().AddDate(0, 0, -common.ScheduledRetryDays-1), true)
 	retrying := scheduledOrder(t, db, ctx, "kc-retrying", time.Now().AddDate(0, 0, -3), true)
 
 	closed, err := db.CloseStaleScheduledOrders(ctx)
@@ -415,7 +415,7 @@ func TestFinalizeRenewal_DeclineLeavesCancelledScheduledOrder(t *testing.T) {
 
 func TestGetScheduledOrderIDsDue_NotAfterAnUnsettledCharge(t *testing.T) {
 	db, ctx := newTestDB(t)
-	orderID := scheduledOrder(t, db, ctx, "kc-due", time.Now().AddDate(0, 0, -scheduledRetryDays-1), true)
+	orderID := scheduledOrder(t, db, ctx, "kc-due", time.Now().AddDate(0, 0, -common.ScheduledRetryDays-1), true)
 	_, err := db.pool.Exec(ctx, `INSERT INTO payments ("OrderID", "PaymentStatus") VALUES ($1, $2)`,
 		orderID, common.PaymentStatusPending)
 	require.NoError(t, err)
@@ -446,7 +446,7 @@ func TestCloseStaleScheduledOrders_CouponNoLongerPrices(t *testing.T) {
 	assert.ElementsMatch(t, []uint{uint(disabled), uint(ended)}, closed, "closed rather than charged at full price")
 }
 
-// An old order whose account lost its UserKey (migration 28: '' → NULL) is
+// An old order whose account lost its UserKey (migration 28 made empty ones NULL) is
 // still the member's through orders.userkey.
 func TestGetAllOrders_KeycloakID_MatchesOrderUserKey(t *testing.T) {
 	db, ctx := newTestDB(t)

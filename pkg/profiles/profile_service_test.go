@@ -6,12 +6,14 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"time"
 
 	"github.com/go-resty/resty/v2"
 	uuid "github.com/satori/go.uuid"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/Bnei-Baruch/vh-srv-orders/common"
 	keycloakmocks "github.com/Bnei-Baruch/vh-srv-orders/internal/mocks/pkg/keycloak"
 	"github.com/Bnei-Baruch/vh-srv-orders/pkg/keycloak"
 	"github.com/Bnei-Baruch/vh-srv-orders/pkg/utils"
@@ -429,6 +431,32 @@ func TestProfileServiceAPI_GetProfileByKeycloakID_OtherError(t *testing.T) {
 }
 
 // Helper function to create a test ProfileServiceAPI with a test server URL
+// A service that accepts the connection and never answers must fail the call
+// once requestTimeout passes, not hold the caller forever.
+func TestProfileServiceAPI_GivesUpOnAServiceThatNeverAnswers(t *testing.T) {
+	release := make(chan struct{})
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		<-release
+	}))
+	defer server.Close()
+	defer close(release)
+
+	savedURL, savedTimeout := common.Config.ProfileServiceUrl, requestTimeout
+	common.Config.ProfileServiceUrl, requestTimeout = server.URL, 100*time.Millisecond
+	t.Cleanup(func() { common.Config.ProfileServiceUrl, requestTimeout = savedURL, savedTimeout })
+
+	mockTokenSource := keycloakmocks.NewMockTokenSource(t)
+	mockTokenSource.EXPECT().Token().Return("token123", nil)
+
+	api := NewProfileServiceAPI(mockTokenSource)
+
+	start := time.Now()
+	_, err := api.LookupProfile(context.Background(), "test@example.com")
+
+	require.Error(t, err)
+	assert.Less(t, time.Since(start), 5*time.Second)
+}
+
 func newTestProfileServiceAPI(serverURL string, tokenSource keycloak.TokenSource) *ProfileServiceAPI {
 	client := resty.New()
 	client.SetBaseURL(serverURL)

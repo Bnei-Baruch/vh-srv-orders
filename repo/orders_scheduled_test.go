@@ -395,22 +395,30 @@ func TestCreateScheduledOrder_RepeatedSameDayKeepsTheCard(t *testing.T) {
 	assert.Equal(t, cardID, again.CardDetailsId.Int, "same charge day: the saved card stays")
 }
 
-func TestFinalizeRenewal_DeclineLeavesCancelledScheduledOrder(t *testing.T) {
-	db, ctx := newTestDB(t)
-	orderID := scheduledOrder(t, db, ctx, "kc-due", time.Now().Add(-time.Hour), true)
-	data, err := db.LoadRenewalData(ctx, uint(orderID))
-	require.NoError(t, err)
-	payment, err := db.CreateRenewalPayment(ctx, data, 10, common.CurrencyNIS, "v2", null.JSON{}, "")
-	require.NoError(t, err)
-	_, err = db.pool.Exec(ctx, `UPDATE orders SET "Status" = $1 WHERE id = $2`, common.OrderStatusScheduledCancelled, orderID)
-	require.NoError(t, err) // cancelled while the charge ran
+// A decline never overwrites a cancel (by the member, or by staff).
+func TestFinalizeRenewal_DeclineLeavesCancelledOrder(t *testing.T) {
+	for _, status := range []string{common.OrderStatusScheduledCancelled, common.OrderStatusCancelled} {
+		t.Run(status, func(t *testing.T) {
+			db, ctx := newTestDB(t)
+			orderID := scheduledOrder(t, db, ctx, "kc-due", time.Now().Add(-time.Hour), true)
+			data, err := db.LoadRenewalData(ctx, uint(orderID))
+			require.NoError(t, err)
+			payment, err := db.CreateRenewalPayment(ctx, data, 10, common.CurrencyNIS, "v2", null.JSON{}, "")
+			require.NoError(t, err)
+			_, err = db.pool.Exec(ctx, `UPDATE orders SET "Status" = $1 WHERE id = $2`, status, orderID)
+			require.NoError(t, err) // cancelled while the charge ran
 
-	payment.Success = null.StringFrom("0")
-	payment.PaymentStatus = null.StringFrom(common.PaymentStatusFailed)
-	require.NoError(t, db.FinalizeRenewal(ctx, uint(orderID), payment))
-	got, err := db.GetOrderByID(ctx, uint(orderID))
-	require.NoError(t, err)
-	assert.Equal(t, common.OrderStatusScheduledCancelled, got.Status.String, "not turned into a nosuccess membership")
+			payment.Success = null.StringFrom("0")
+			payment.PaymentStatus = null.StringFrom(common.PaymentStatusFailed)
+			require.NoError(t, db.FinalizeRenewal(ctx, uint(orderID), payment))
+			got, err := db.GetOrderByID(ctx, uint(orderID))
+			require.NoError(t, err)
+			assert.Equal(t, status, got.Status.String, "not turned into a nosuccess membership")
+			member, err := db.HasPaidMembership(ctx, "kc-due@example.com")
+			require.NoError(t, err)
+			assert.False(t, member)
+		})
+	}
 }
 
 func TestGetScheduledOrderIDsDue_NotAfterAnUnsettledCharge(t *testing.T) {

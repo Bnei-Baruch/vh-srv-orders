@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"net/http"
+	"time"
 
 	"github.com/go-resty/resty/v2"
 
@@ -11,6 +12,11 @@ import (
 	"github.com/Bnei-Baruch/vh-srv-orders/pkg/keycloak"
 	"github.com/Bnei-Baruch/vh-srv-orders/pkg/utils"
 )
+
+// requestTimeout bounds one request to vh-srv-profile. Without it resty waits
+// forever on a profile service that accepts the connection and never answers.
+// A var so tests can shorten it.
+var requestTimeout = 30 * time.Second
 
 type ProfileService interface {
 	LookupProfile(ctx context.Context, email string) (*Profile, error)
@@ -26,6 +32,7 @@ type ProfileServiceAPI struct {
 func NewProfileServiceAPI(tokenSource keycloak.TokenSource) *ProfileServiceAPI {
 	client := resty.New()
 	client.SetBaseURL(common.Config.ProfileServiceUrl)
+	client.SetTimeout(requestTimeout)
 	client.SetHeaders(map[string]string{
 		"Content-Type": "application/json",
 		"User-Agent":   common.ServiceName,

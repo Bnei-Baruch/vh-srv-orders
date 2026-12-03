@@ -108,6 +108,17 @@ func TestScheduled_Register_WithoutCourseCoupon(t *testing.T) {
 	assert.Equal(t, common.CodeNoScheduledCoupon, got["code"])
 }
 
+// Staff don't register on a member's behalf.
+func TestScheduled_Register_StaffForOthers_Forbidden(t *testing.T) {
+	a := NewTestApp(t)
+	defer CloseTestApp(a)
+	r := httptest.NewRequest(http.MethodPost, "/v2/transaction/scheduled", requestBody(t, repo.RequestOrder{Email: null.StringFrom("member@example.com")}))
+	claims := &middleware.IDTokenClaims{Sub: USER_KEY, RealmAccess: middleware.Roles{Roles: []string{common.RoleRoot}}}
+	w := httptest.NewRecorder()
+	a.gEngine.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), common.CtxAuthClaims, claims)))
+	assert.Equal(t, http.StatusForbidden, w.Code, w.Body.String())
+}
+
 func TestScheduled_Patch_Refused(t *testing.T) {
 	a := NewTestApp(t)
 	defer CloseTestApp(a)

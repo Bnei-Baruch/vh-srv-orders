@@ -71,7 +71,10 @@ func (o *OrdersDB) CreateScheduledOrder(ctx context.Context, req RequestOrder) (
 	order, err := o.createOrderForRequest(ctx, req, common.OrderStatusScheduled, null.TimeFrom(chargeOn))
 	var pgErr *pgconn.PgError
 	if errors.As(err, &pgErr) && pgErr.Code == "23505" { // already registered
-		return o.rescheduleOpenOrder(ctx, keycloakID, chargeOn)
+		order, err = o.rescheduleOpenOrder(ctx, keycloakID, chargeOn)
+		if errors.Is(err, pgx.ErrNoRows) { // it was just cancelled or closed: register anew
+			return o.createOrderForRequest(ctx, req, common.OrderStatusScheduled, null.TimeFrom(chargeOn))
+		}
 	}
 	return order, err
 }

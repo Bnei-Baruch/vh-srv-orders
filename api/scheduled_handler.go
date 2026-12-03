@@ -24,16 +24,15 @@ func (o *OrdersAPI) handleTransactionScheduled(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}
-	isAuthUser, isAdmin, keycloakID := o.isAuthUserOrHasAnyRole(c, common.RoleRoot, common.RoleAdmin)
+	// Only the member registers (the page they save a card on); staff only cancel.
+	isAuthUser, _, keycloakID := o.isAuthUserOrHasAnyRole(c)
 	if !isAuthUser {
 		return
 	}
-	if !o.isEmailOwnerOrHasAnyRole(c, req.Email.String, common.RoleRoot, common.RoleAdmin) {
+	if !o.isEmailOwnerOrHasAnyRole(c, req.Email.String) {
 		return
 	}
-	if !isAdmin {
-		req.UserKey = null.StringFrom(keycloakID)
-	}
+	req.UserKey = null.StringFrom(keycloakID)
 
 	ord, err := o.repo.CreateScheduledOrder(c.Request.Context(), req)
 	switch {

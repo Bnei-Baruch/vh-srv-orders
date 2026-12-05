@@ -157,7 +157,8 @@ func TestScheduled_Cancel_SomeoneElsesOrder_NotFound(t *testing.T) {
 	require.NoError(t, err)
 	var orderID int
 	require.NoError(t, a.testPool(t).QueryRow(ctx,
-		`INSERT INTO orders ("AccountID", "Amount", "Status") VALUES ($1, 0, $2) RETURNING id`,
+		`INSERT INTO orders ("AccountID", "Amount", "Status", starting_date)
+			VALUES ($1, 0, $2, now() + interval '30 days') RETURNING id`,
 		accountID, common.OrderStatusScheduled).Scan(&orderID))
 
 	w := httptest.NewRecorder()

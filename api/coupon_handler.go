@@ -396,11 +396,11 @@ func applyCouponUpdate(c *repo.Coupon, req couponUpdateReq) error {
 		c.BenefitEnd = end
 	}
 	if req.ChargeOn != nil {
-		t, err := couponDayNullTime(*req.ChargeOn, false)
+		chargeOn, err := couponDayNullTime(*req.ChargeOn, false)
 		if err != nil {
 			return err
 		}
-		c.ChargeOn = t
+		c.ChargeOn = chargeOn
 	}
 	return nil
 }

@@ -133,6 +133,22 @@ func TestScheduled_Patch_Refused(t *testing.T) {
 	}
 }
 
+func TestScheduled_PatchIntoScheduled_Refused(t *testing.T) {
+	a := NewTestApp(t)
+	defer CloseTestApp(a)
+	ctx := eventstest.WithTestEventBuilder(t, context.Background())
+	accountID, err := a.repo.CreateAccount(ctx, repo.Account{UserKey: null.StringFrom("someone-else")})
+	require.NoError(t, err)
+	var orderID int
+	require.NoError(t, a.testPool(t).QueryRow(ctx,
+		`INSERT INTO orders ("AccountID", "Amount", "Status") VALUES ($1, 10, $2) RETURNING id`,
+		accountID, common.OrderStatusPaid).Scan(&orderID))
+	for _, status := range []string{common.OrderStatusScheduled, common.OrderStatusScheduledCancelled} {
+		do(t, a, "PATCH", "/v2/order/"+strconv.Itoa(orderID), map[string]string{"Status": status},
+			http.StatusConflict, DoOptions{isRoot: true})
+	}
+}
+
 func TestScheduled_Cancel_SomeoneElsesOrder_NotFound(t *testing.T) {
 	a := NewTestApp(t)
 	defer CloseTestApp(a)

@@ -477,34 +477,33 @@ func TestChargeScheduled_NoneDue(t *testing.T) {
 }
 
 // The stuck-order report reaches Sentry with its own message, and the run goes on.
-func TestChargeScheduled_ReportsBlockedOrQueryError(t *testing.T) {
-	for name, tc := range map[string]struct {
-		ids  []uint
-		err  error
-		want string
-	}{
-		"blocked":     {[]uint{7}, nil, "scheduled orders [7] held by an unsettled payment"},
-		"query error": {nil, errors.New("db down"), "GetBlockedScheduledOrderIDs: db down"},
-	} {
-		t.Run(name, func(t *testing.T) {
-			var sent []string
-			client, err := sentry.NewClient(sentry.ClientOptions{BeforeSend: func(e *sentry.Event, _ *sentry.EventHint) *sentry.Event {
-				sent = append(sent, e.Exception[len(e.Exception)-1].Value) // outermost
-				return nil
-			}})
-			require.NoError(t, err)
-			ctx := sentry.SetHubOnContext(context.Background(), sentry.NewHub(client, sentry.NewScope()))
-			mockRepo := mocks.NewMockOrdersRepository(t)
-			service := NewBillingService(mockRepo, pelecardmock.NewMockPelecardAPI(t), nil, nil, nil)
-			mockRepo.EXPECT().GetBlockedScheduledOrderIDs(ctx).Return(tc.ids, tc.err)
-			mockRepo.EXPECT().CloseStaleScheduledOrders(ctx).Return(nil, nil)
-			mockRepo.EXPECT().GetScheduledOrderIDsDue(ctx).Return([]uint{}, nil)
+func TestChargeScheduled_ReportsBlockedOrders(t *testing.T) {
+	assert.Equal(t, []string{"scheduled orders [7] held by an unsettled payment"}, chargeScheduledReports(t, []uint{7}, nil))
+}
 
-			_, err = service.ChargeScheduled(ctx, 1)
-			require.NoError(t, err, "the run goes on")
-			assert.Equal(t, []string{tc.want}, sent)
-		})
-	}
+func TestChargeScheduled_ReportsBlockedQueryError(t *testing.T) {
+	assert.Equal(t, []string{"GetBlockedScheduledOrderIDs: db down"}, chargeScheduledReports(t, nil, errors.New("db down")))
+}
+
+// chargeScheduledReports runs ChargeScheduled with GetBlockedScheduledOrderIDs
+// returning (blocked, blockedErr) and returns the messages sent to Sentry.
+func chargeScheduledReports(t *testing.T, blocked []uint, blockedErr error) []string {
+	var sent []string
+	client, err := sentry.NewClient(sentry.ClientOptions{BeforeSend: func(event *sentry.Event, _ *sentry.EventHint) *sentry.Event {
+		sent = append(sent, event.Exception[len(event.Exception)-1].Value) // outermost
+		return nil
+	}})
+	require.NoError(t, err)
+	ctx := sentry.SetHubOnContext(context.Background(), sentry.NewHub(client, sentry.NewScope()))
+	mockRepo := mocks.NewMockOrdersRepository(t)
+	service := NewBillingService(mockRepo, pelecardmock.NewMockPelecardAPI(t), nil, nil, nil)
+	mockRepo.EXPECT().GetBlockedScheduledOrderIDs(ctx).Return(blocked, blockedErr)
+	mockRepo.EXPECT().CloseStaleScheduledOrders(ctx).Return(nil, nil)
+	mockRepo.EXPECT().GetScheduledOrderIDsDue(ctx).Return([]uint{}, nil)
+
+	_, err = service.ChargeScheduled(ctx, 1)
+	require.NoError(t, err, "the run goes on")
+	return sent
 }
 
 func TestChargeScheduled_GetOrdersError(t *testing.T) {

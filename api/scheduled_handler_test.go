@@ -220,7 +220,7 @@ func TestScheduled_Cancel_UnknownOrder_NotFound(t *testing.T) {
 	POST(t, a, "/v2/order/999999/cancel-scheduled", nil, http.StatusNotFound)
 }
 
-func TestOrders_Mine_LimitsStaffToTheirOwn(t *testing.T) {
+func TestOrders_MineOrUserKey_LimitsStaffList(t *testing.T) {
 	a := NewTestApp(t)
 	defer CloseTestApp(a)
 	ensureUserAccount(t, a)
@@ -241,4 +241,7 @@ func TestOrders_Mine_LimitsStaffToTheirOwn(t *testing.T) {
 	assert.Len(t, all, 2, "staff see everyone's")
 	mine := do(t, a, "GET", "/v2/orders?status=scheduled&mine=true", nil, http.StatusOK, DoOptions{isRoot: true})["data"].([]interface{})
 	assert.Len(t, mine, 1, "their own page sees only theirs")
+	member := do(t, a, "GET", "/v2/orders?status=scheduled&user-key=kc-other", nil, http.StatusOK, DoOptions{isRoot: true})["data"].([]interface{})
+	require.Len(t, member, 1, "user-key: only that member's")
+	assert.EqualValues(t, otherAccount, member[0].(map[string]interface{})["AccountID"])
 }

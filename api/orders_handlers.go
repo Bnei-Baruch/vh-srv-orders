@@ -327,9 +327,9 @@ func (o *OrdersAPI) handleOrderFetch(c *gin.Context) {
 	} else {
 		intAccountID = 0
 	}
-	// Staff see everyone's orders, unless their own page asks for theirs (mine=true).
+	// Staff see everyone's orders, unless they ask for their own (mine=true) or one member's (user-key).
 	if isAdmin && c.Query("mine") != "true" {
-		keycloakId = ""
+		keycloakId = c.Query("user-key")
 	}
 
 	orders, err := o.repo.GetAllOrders(c.Request.Context(), intSkip, intLimit, fromDateParsed, &toDateParsed, productType,

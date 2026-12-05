@@ -152,6 +152,17 @@ func Test_new_token_opens_the_vh_page_with_a_bearer(t *testing.T) {
 	assert.Equal(t, []pageCall{{path: "/vh/emv/new_token", auth: "Bearer tok"}}, calls())
 }
 
+func Test_hold_token_opens_the_0_01_hold_page(t *testing.T) {
+	a := NewTestApp(t)
+	defer CloseTestApp(a)
+	calls := stubPages(t, a, http.StatusOK, "application/json", `{"url":"https://pelecard.example/page"}`)
+
+	w := postAsRoot(a, "/v2/transaction/hold_token", `{}`)
+
+	assert.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	assert.Equal(t, []pageCall{{path: "/vh/token/authorize", auth: "Bearer tok"}}, calls())
+}
+
 func Test_new_token_no_cvv_opens_the_vh_page_with_a_bearer(t *testing.T) {
 	a := NewTestApp(t)
 	defer CloseTestApp(a)

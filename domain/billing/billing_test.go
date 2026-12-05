@@ -5,6 +5,7 @@ import (
 	"errors"
 	"testing"
 
+	"github.com/getsentry/sentry-go"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
@@ -454,4 +455,97 @@ func TestGetDefaultMaxWorkers_NegativeConfig(t *testing.T) {
 	common.Config.RenewalMaxWorkers = -1
 	workers := getDefaultMaxWorkers()
 	assert.Equal(t, 5, workers) // negative falls back to default
+}
+
+// ---------------------------------------------------------------------------
+// ChargeScheduled
+// ---------------------------------------------------------------------------
+
+func TestChargeScheduled_NoneDue(t *testing.T) {
+	ctx := context.Background()
+	mockRepo := mocks.NewMockOrdersRepository(t)
+	service := NewBillingService(mockRepo, pelecardmock.NewMockPelecardAPI(t), nil, nil, nil)
+
+	mockRepo.EXPECT().GetBlockedScheduledOrderIDs(ctx).Return(nil, nil)
+
+	mockRepo.EXPECT().CloseStaleScheduledOrders(ctx).Return(nil, nil)
+	mockRepo.EXPECT().GetScheduledOrderIDsDue(ctx).Return([]uint{}, nil)
+
+	count, err := service.ChargeScheduled(ctx, 1)
+	require.NoError(t, err)
+	assert.Equal(t, 0, count)
+}
+
+// The stuck-order report reaches Sentry with its own message, and the run goes on.
+func TestChargeScheduled_ReportsBlockedOrders(t *testing.T) {
+	assert.Equal(t, []string{"scheduled orders [7] held by an unsettled payment"}, chargeScheduledReports(t, []uint{7}, nil))
+}
+
+func TestChargeScheduled_ReportsBlockedQueryError(t *testing.T) {
+	assert.Equal(t, []string{"GetBlockedScheduledOrderIDs: db down"}, chargeScheduledReports(t, nil, errors.New("db down")))
+}
+
+// chargeScheduledReports runs ChargeScheduled with GetBlockedScheduledOrderIDs
+// returning (blocked, blockedErr) and returns the messages sent to Sentry.
+func chargeScheduledReports(t *testing.T, blocked []uint, blockedErr error) []string {
+	var sent []string
+	client, err := sentry.NewClient(sentry.ClientOptions{BeforeSend: func(event *sentry.Event, _ *sentry.EventHint) *sentry.Event {
+		sent = append(sent, event.Exception[len(event.Exception)-1].Value) // outermost
+		return nil
+	}})
+	require.NoError(t, err)
+	ctx := sentry.SetHubOnContext(context.Background(), sentry.NewHub(client, sentry.NewScope()))
+	mockRepo := mocks.NewMockOrdersRepository(t)
+	service := NewBillingService(mockRepo, pelecardmock.NewMockPelecardAPI(t), nil, nil, nil)
+	mockRepo.EXPECT().GetBlockedScheduledOrderIDs(ctx).Return(blocked, blockedErr)
+	mockRepo.EXPECT().CloseStaleScheduledOrders(ctx).Return(nil, nil)
+	mockRepo.EXPECT().GetScheduledOrderIDsDue(ctx).Return([]uint{}, nil)
+
+	_, err = service.ChargeScheduled(ctx, 1)
+	require.NoError(t, err, "the run goes on")
+	return sent
+}
+
+func TestChargeScheduled_GetOrdersError(t *testing.T) {
+	ctx := context.Background()
+	mockRepo := mocks.NewMockOrdersRepository(t)
+	service := NewBillingService(mockRepo, pelecardmock.NewMockPelecardAPI(t), nil, nil, nil)
+
+	mockRepo.EXPECT().GetBlockedScheduledOrderIDs(ctx).Return(nil, nil)
+
+	mockRepo.EXPECT().CloseStaleScheduledOrders(ctx).Return(nil, nil)
+	mockRepo.EXPECT().GetScheduledOrderIDsDue(ctx).Return(nil, errors.New("db error"))
+
+	_, err := service.ChargeScheduled(ctx, 1)
+	require.ErrorContains(t, err, "GetScheduledOrderIDsDue")
+}
+
+func TestChargeScheduled_PricingFailureFlaggedNotCharged(t *testing.T) {
+	ctx := context.Background()
+	mockRepo := mocks.NewMockOrdersRepository(t)
+	service := NewBillingService(mockRepo, pelecardmock.NewMockPelecardAPI(t), nil, nil, nil)
+
+	mockRepo.EXPECT().GetBlockedScheduledOrderIDs(ctx).Return(nil, nil)
+
+	mockRepo.EXPECT().CloseStaleScheduledOrders(ctx).Return(nil, nil)
+	mockRepo.EXPECT().GetScheduledOrderIDsDue(ctx).Return([]uint{7}, nil)
+	mockRepo.EXPECT().LoadRenewalData(ctx, uint(7)).Return(nil, errors.New("no card"))
+	mockRepo.EXPECT().FlagOrder(ctx, 7, common.OrderFlagPricingError).Return(nil)
+
+	count, err := service.ChargeScheduled(ctx, 1)
+	require.NoError(t, err)
+	assert.Equal(t, 0, count)
+}
+
+func TestChargeScheduled_CloseStaleError(t *testing.T) {
+	ctx := context.Background()
+	mockRepo := mocks.NewMockOrdersRepository(t)
+	service := NewBillingService(mockRepo, pelecardmock.NewMockPelecardAPI(t), nil, nil, nil)
+
+	mockRepo.EXPECT().GetBlockedScheduledOrderIDs(ctx).Return(nil, nil)
+
+	mockRepo.EXPECT().CloseStaleScheduledOrders(ctx).Return(nil, errors.New("db error"))
+
+	_, err := service.ChargeScheduled(ctx, 1)
+	require.ErrorContains(t, err, "CloseStaleScheduledOrders")
 }

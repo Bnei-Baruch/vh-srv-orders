@@ -197,6 +197,7 @@ func (a *App) initRoutes(auth ...gin.HandlerFunc) {
 		order.POST("/update_token", a.ordersAPI.handleOrdersUpdateToken)
 		order.POST("/offline", a.ordersAPI.handleCreateOffline)
 		order.PATCH("/:id", a.ordersAPI.handleOrderUpdateByID)
+		order.POST("/:id/cancel-scheduled", a.ordersAPI.handleOrderCancelScheduled)
 	}
 	baseV2Path.GET("/orders", a.ordersAPI.handleOrderFetch)
 
@@ -214,6 +215,8 @@ func (a *App) initRoutes(auth ...gin.HandlerFunc) {
 		transaction.PATCH("/", a.ordersAPI.handleTransactionPaid)
 		transaction.POST("/", a.ordersAPI.handleTransactionOrderAndPay)
 		transaction.POST("/new_token", a.ordersAPI.handleTransactionNewToken)
+		transaction.POST("/hold_token", a.ordersAPI.handleTransactionHoldToken)
+		transaction.POST("/scheduled", a.ordersAPI.handleTransactionScheduled)
 		transaction.POST("/new_token_no_cvv", a.ordersAPI.handleTransactionNewTokenNoCVV)
 	}
 

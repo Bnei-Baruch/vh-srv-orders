@@ -131,6 +131,37 @@ func (s *BillingService) RetryPricingErrors(ctx context.Context, maxWorkers int)
 	return count, nil
 }
 
+// ChargeScheduled makes the first charge of pay-at-course-end orders whose
+// charge day has come. It runs once a day, apart from the monthly workflow:
+// success marks the order paid (access opens from its update event); after a
+// decline it stays scheduled, without access, and is tried again the next day.
+// Due orders that must never be charged are closed first.
+func (s *BillingService) ChargeScheduled(ctx context.Context, maxWorkers int) (int, error) {
+	blocked, err := s.repo.GetBlockedScheduledOrderIDs(ctx)
+	if err != nil {
+		err = fmt.Errorf("GetBlockedScheduledOrderIDs: %w", err)
+	} else if len(blocked) > 0 {
+		err = fmt.Errorf("scheduled orders %v held by an unsettled payment", blocked)
+	}
+	if err != nil { // reported, but the run goes on
+		utils.LogFor(ctx).Error("Blocked scheduled orders", slog.Any("err", err))
+		utils.SentryFor(ctx).CaptureException(err)
+	}
+	closed, err := s.repo.CloseStaleScheduledOrders(ctx)
+	if err != nil {
+		return 0, fmt.Errorf("CloseStaleScheduledOrders: %w", err)
+	}
+	if len(closed) > 0 {
+		utils.LogFor(ctx).Info("Closed scheduled orders that must not be charged", slog.Any("order_ids", closed))
+	}
+
+	orderIDs, err := s.repo.GetScheduledOrderIDsDue(ctx)
+	if err != nil {
+		return 0, fmt.Errorf("GetScheduledOrderIDsDue: %w", err)
+	}
+	return s.chargeOrders(ctx, orderIDs, maxWorkers)
+}
+
 // flagAndSkipOperations handles flagging orders and skipping operations
 func (s *BillingService) flagAndSkipOperations(ctx context.Context, period *BillingPeriod, opts *WorkflowOptions) error {
 	// Clear flags if requested

@@ -124,3 +124,21 @@ func TestBenefitWindow_FixedCopiesDates(t *testing.T) {
 	assert.Equal(t, start, gotStart)
 	assert.Equal(t, end, gotEnd)
 }
+
+func TestValidate_ChargeOn_RequiresBenefitMonths(t *testing.T) {
+	chargeOn := time.Now().AddDate(0, 1, 0)
+	start, end := time.Now(), time.Now().AddDate(0, 3, 0)
+	f := Fields{Type: TypePercent, DiscountPct: ptrF(50), BenefitStart: &start, BenefitEnd: &end,
+		RedeemUntil: time.Now(), MaxRedemptions: 25, ChargeOn: &chargeOn}
+	assert.ErrorContains(t, Validate(f), "charge_on requires benefit_months")
+}
+
+func TestValidate_ChargeOn_RedeemUntilMustNotPassIt(t *testing.T) {
+	chargeOn := time.Now().AddDate(0, 1, 0)
+	f := Fields{Type: TypePercent, DiscountPct: ptrF(50), BenefitMonths: ptrI(3),
+		RedeemUntil: chargeOn, MaxRedemptions: 25, ChargeOn: &chargeOn}
+	require.NoError(t, Validate(f), "redeeming up to the charge moment is allowed")
+
+	f.RedeemUntil = chargeOn.Add(time.Second)
+	assert.ErrorContains(t, Validate(f), "redeem_until must not be after charge_on")
+}

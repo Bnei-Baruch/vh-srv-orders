@@ -247,7 +247,8 @@ func (o *OrdersDB) GetOrderIDsWithPricingError(ctx context.Context) ([]uint, err
 		SELECT id FROM orders
 		WHERE "Type" = 'recurring'
 		AND "Flag" = $1
-	`, common.OrderFlagPricingError)
+		AND "Status" IN ($2, $3)
+	`, common.OrderFlagPricingError, common.OrderStatusPaid, common.OrderStatusNoSuccess)
 	if err != nil {
 		return nil, fmt.Errorf("o.pool.Query: %w", err)
 	}

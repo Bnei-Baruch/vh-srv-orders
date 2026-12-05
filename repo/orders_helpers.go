@@ -19,6 +19,12 @@ func (o *OrdersDB) UpdateOrderStatusByOrderID(ctx context.Context, oid int, stat
 }
 
 func (o *OrdersDB) CreateOrderViaTransaction(ctx context.Context, req RequestOrder) (*Order, error) {
+	return o.createOrderForRequest(ctx, req, common.OrderStatusPending, null.Time{})
+}
+
+// createOrderForRequest finds or creates the payer's account and inserts the
+// order in the given status.
+func (o *OrdersDB) createOrderForRequest(ctx context.Context, req RequestOrder, status string, startingDate null.Time) (*Order, error) {
 	a := Account{
 		FirstName: req.FirstName,
 		LastName:  req.LastName,
@@ -49,9 +55,10 @@ func (o *OrdersDB) CreateOrderViaTransaction(ctx context.Context, req RequestOrd
 		Currency:      req.Currency,
 		Quantity:      req.Quantity,
 		AmountItem:    req.AmountItem,
-		Status:        null.NewString("pending", true),
+		Status:        null.NewString(status, true),
 		OrderLanguage: req.OrderLanguage,
 		AccountID:     null.IntFrom(accountID),
+		StartingDate:  startingDate,
 	}
 
 	createString, numString, createQueryArgs := prepareOrderCreateQuery(order)
@@ -580,7 +587,9 @@ func buildAndGetOrdersWhereQuery(fromDate *time.Time, dateTo *time.Time, product
 		whereCondition.WriteString(` AND o."AccountID" = ` + args.arg(accountID))
 	}
 	if keycloakID != "" {
-		whereCondition.WriteString(" AND o.userkey = " + args.arg(keycloakID))
+		// orders.userkey is filled only by the monthly run; the account is current.
+		keyArg := args.arg(keycloakID)
+		whereCondition.WriteString(` AND (o.userkey = ` + keyArg + ` OR o."AccountID" IN (SELECT id FROM accounts WHERE "UserKey" = ` + keyArg + `))`)
 	}
 
 	if email != "" {

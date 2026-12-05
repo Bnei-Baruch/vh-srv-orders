@@ -49,6 +49,8 @@ var (
 	ErrCouponCountryMismatch = fmt.Errorf("coupon not available in your country")
 	ErrCouponCountryRequired = fmt.Errorf("set your country first")
 	ErrCouponCodeConflict    = fmt.Errorf("coupon code already exists")
+	ErrCouponActiveMember    = fmt.Errorf("this coupon is for new members; you already have a membership")
+	ErrNoScheduledCoupon     = fmt.Errorf("no pay-at-course-end coupon to register with")
 )
 
 // Stable machine-readable codes for coupon redemption errors.
@@ -59,4 +61,7 @@ const (
 	CodeCouponExhausted       = "coupon_exhausted"
 	CodeCouponCountryMismatch = "coupon_country_mismatch"
 	CodeCouponCountryRequired = "coupon_country_required"
+	CodeCouponActiveMember    = "coupon_active_member"
+	CodeNoScheduledCoupon     = "no_scheduled_coupon"
+	CodeCardExpiresTooSoon    = "card_expires_before_charge"
 )

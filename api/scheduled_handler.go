@@ -80,9 +80,9 @@ func (o *OrdersAPI) handleOrderCancelScheduled(c *gin.Context) {
 // cardValidOn reports whether a card with Pelecard's MMYY expiry still works
 // on day: a card is good through the last day of its expiry month.
 func cardValidOn(exp string, day time.Time) bool {
-	t, err := time.Parse("0106", exp)
+	expiryMonth, err := time.Parse("0106", exp)
 	if err != nil {
 		return false
 	}
-	return day.Before(t.AddDate(0, 1, 0))
+	return day.Before(expiryMonth.AddDate(0, 1, 0))
 }

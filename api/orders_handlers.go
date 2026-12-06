@@ -102,23 +102,7 @@ func (o *OrdersAPI) handleOrderUpdateByID(c *gin.Context) {
 			return
 		}
 	}
-	// A course registration is made only by registering and changes only through
-	// cancel-scheduled, which guards the charge day and switches the card off.
-	order, err := o.repo.GetOrderByID(c.Request.Context(), uint(id))
-	if errors.Is(err, pgx.ErrNoRows) {
-		c.Status(http.StatusNotFound)
-		return
-	}
-	if err != nil {
-		c.Status(http.StatusInternalServerError)
-		_ = c.Error(fmt.Errorf("repo.GetOrderByID: %w", err))
-		return
-	}
-	isCourse := func(s null.String) bool {
-		return s.String == common.OrderStatusScheduled || s.String == common.OrderStatusScheduledCancelled
-	}
-	if isCourse(order.Status) || isCourse(req.Status) {
-		c.JSON(http.StatusConflict, gin.H{"error": "a course registration is made by registering and cancelled through /v2/order/:id/cancel-scheduled"})
+	if o.refuseCoursePatch(c, id, req) {
 		return
 	}
 
@@ -427,4 +411,27 @@ func (o *OrdersAPI) handleCreateOffline(c *gin.Context) {
 	}
 
 	c.JSON(http.StatusOK, gin.H{"message": "Created!", "success": true})
+}
+
+// refuseCoursePatch answers and reports true when the PATCH touches a course registration: one is made only by
+// registering and changes only through cancel-scheduled, which guards the charge day and switches the card off.
+func (o *OrdersAPI) refuseCoursePatch(c *gin.Context, id int, req repo.Order) bool {
+	status, err := o.repo.GetOrderStatus(c.Request.Context(), uint(id))
+	if errors.Is(err, pgx.ErrNoRows) {
+		c.Status(http.StatusNotFound)
+		return true
+	}
+	if err != nil {
+		c.Status(http.StatusInternalServerError)
+		_ = c.Error(fmt.Errorf("repo.GetOrderStatus: %w", err))
+		return true
+	}
+	isCourse := func(s null.String) bool {
+		return s.String == common.OrderStatusScheduled || s.String == common.OrderStatusScheduledCancelled
+	}
+	if isCourse(status) || isCourse(req.Status) {
+		c.JSON(http.StatusConflict, gin.H{"error": "a course registration is made by registering and cancelled through /v2/order/:id/cancel-scheduled"})
+		return true
+	}
+	return false
 }

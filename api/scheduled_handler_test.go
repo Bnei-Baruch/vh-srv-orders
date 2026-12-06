@@ -149,6 +149,21 @@ func TestScheduled_PatchIntoScheduled_Refused(t *testing.T) {
 	}
 }
 
+// A legacy order with a NULL "Amount" (8 in prod) can still be patched: the course guard reads only its status.
+func TestOrders_PatchNullAmount_Allowed(t *testing.T) {
+	a := NewTestApp(t)
+	defer CloseTestApp(a)
+	ctx := eventstest.WithTestEventBuilder(t, context.Background())
+	accountID, err := a.repo.CreateAccount(ctx, repo.Account{UserKey: null.StringFrom("someone-else")})
+	require.NoError(t, err)
+	var orderID int
+	require.NoError(t, a.testPool(t).QueryRow(ctx,
+		`INSERT INTO orders ("AccountID", "Amount", "Status") VALUES ($1, NULL, $2) RETURNING id`,
+		accountID, common.OrderStatusPaid).Scan(&orderID))
+	do(t, a, "PATCH", "/v2/order/"+strconv.Itoa(orderID), map[string]string{"Status": common.OrderStatusCancelled},
+		http.StatusOK, DoOptions{isRoot: true})
+}
+
 func TestScheduled_Cancel_SomeoneElsesOrder_NotFound(t *testing.T) {
 	a := NewTestApp(t)
 	defer CloseTestApp(a)

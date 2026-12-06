@@ -177,6 +177,13 @@ func (o *OrdersDB) GetOrderByID(ctx context.Context, orderID uint) (*Order, erro
 	return &order, nil
 }
 
+// GetOrderStatus reads only "Status", so a legacy order with a NULL "Amount" (refused by GetOrderByID) still answers.
+func (o *OrdersDB) GetOrderStatus(ctx context.Context, orderID uint) (null.String, error) {
+	var status null.String
+	err := o.pool.QueryRow(ctx, `SELECT "Status" FROM orders WHERE id=$1`, orderID).Scan(&status)
+	return status, err
+}
+
 // Get Payment
 func (o *OrdersDB) getPaymentForOrderID(ctx context.Context, orderID uint) (*Payment, error) {
 	var p Payment

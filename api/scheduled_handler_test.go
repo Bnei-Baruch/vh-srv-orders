@@ -99,6 +99,26 @@ func TestScheduled_RedeemRegisterSaveCardCancel(t *testing.T) {
 	POST(t, a, path, nil, http.StatusNotFound)
 }
 
+func TestScheduled_Redeem_Helphaver_Refused(t *testing.T) {
+	a := NewTestApp(t)
+	defer CloseTestApp(a)
+	ensureUserAccount(t, a)
+	_, code := createCourseCoupon(t, a)
+	ctx := context.Background()
+	var requestID int
+	require.NoError(t, a.testPool(t).QueryRow(ctx,
+		`INSERT INTO hh_requests (keycloak_id, type, requested_pct, months, status) VALUES ($1, $2, 100, 6, $3) RETURNING id`,
+		USER_KEY, common.HHGrantTypeOther, common.HHRequestStatusApproved).Scan(&requestID))
+	_, err := a.testPool(t).Exec(ctx,
+		`INSERT INTO hh_grants (request_id, keycloak_id, type, discount_pct, start_date, end_date)
+		 VALUES ($1, $2, $3, 100, now() - interval '1 hour', now() + interval '1 day')`,
+		requestID, USER_KEY, common.HHGrantTypeOther)
+	require.NoError(t, err)
+
+	got := POST(t, a, "/v2/coupon/redeem", map[string]string{"code": code}, http.StatusConflict)
+	assert.Equal(t, common.CodeCouponHelphaver, got["code"])
+}
+
 func TestScheduled_Register_WithoutCourseCoupon(t *testing.T) {
 	a := NewTestApp(t)
 	defer CloseTestApp(a)

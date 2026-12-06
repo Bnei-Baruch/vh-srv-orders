@@ -477,4 +477,9 @@ func TestRedeemCoupon_ChargeOn_HelphaverRefused(t *testing.T) {
 
 	_, err := db.RedeemCoupon(ctx, "kc-hh", "COURSE-HHHHH", "IL")
 	assert.ErrorIs(t, err, common.ErrCouponHelphaver)
+
+	// Only the pay-at-course-end coupon is refused: a plain one still redeems.
+	mustCreate(t, db, ctx, percentCoupon("PLAIN-HHHHH", 3, 10))
+	_, err = db.RedeemCoupon(ctx, "kc-hh", "PLAIN-HHHHH", "IL")
+	assert.NoError(t, err)
 }

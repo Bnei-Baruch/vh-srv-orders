@@ -469,3 +469,12 @@ func TestGetAllOrders_KeycloakID_MatchesOrderUserKey(t *testing.T) {
 	require.NoError(t, err)
 	assert.Len(t, *orders, 1)
 }
+
+func TestRedeemCoupon_ChargeOn_HelphaverRefused(t *testing.T) {
+	db, ctx := newTestDB(t)
+	mustCreate(t, db, ctx, chargeOnCoupon("COURSE-HHHHH"))
+	insertHHGrant(t, db, ctx, "kc-hh", -time.Hour, 24*time.Hour)
+
+	_, err := db.RedeemCoupon(ctx, "kc-hh", "COURSE-HHHHH", "IL")
+	assert.ErrorIs(t, err, common.ErrCouponHelphaver)
+}

@@ -511,6 +511,8 @@ func (o *CouponAPI) handleRedeemCoupon(c *gin.Context) {
 				"charge_on": couponNullTimeToDay(redemption.ChargeOn, false)})
 		case errors.Is(err, common.ErrCouponExhausted):
 			c.JSON(http.StatusConflict, gin.H{"error": err.Error(), "code": common.CodeCouponExhausted})
+		case errors.Is(err, common.ErrCouponHelphaver):
+			c.JSON(http.StatusConflict, gin.H{"error": err.Error(), "code": common.CodeCouponHelphaver})
 		default:
 			c.Status(http.StatusInternalServerError)
 			_ = c.Error(fmt.Errorf("repo.RedeemCoupon: %w", err))

@@ -254,6 +254,15 @@ func (o *OrdersDB) RedeemCoupon(ctx context.Context, keycloakID, code, country s
 		return nil, common.ErrCouponCountryMismatch
 	}
 
+	// A helphaver can't take a pay-at-course-end coupon (product decision 12-06).
+	if c.ChargeOn.Valid {
+		if grant, err := o.GetActiveHHGrant(ctx, keycloakID); err != nil {
+			return nil, fmt.Errorf("o.GetActiveHHGrant: %w", err)
+		} else if grant != nil {
+			return nil, common.ErrCouponHelphaver
+		}
+	}
+
 	var count int
 	if err := tx.QueryRow(ctx, `SELECT COUNT(*) FROM coupon_redemptions WHERE coupon_id = $1`, c.ID).Scan(&count); err != nil {
 		return nil, fmt.Errorf("tx.QueryRow count: %w", err)

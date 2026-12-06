@@ -601,10 +601,10 @@ func buildAndGetOrdersWhereQuery(fromDate *time.Time, dateTo *time.Time, product
 		if strings.ToLower(orderByPaymentDate) != "desc" && strings.ToLower(orderByPaymentDate) != "asc" {
 			orderByPaymentDate = "asc"
 		}
-		orderBy.WriteString(fmt.Sprintf(" ORDER BY COALESCE(o.\"PaymentDate\", o.created_at) %s, o.starting_date %s",
-			orderByPaymentDate, orderByPaymentDate))
+		orderBy.WriteString(fmt.Sprintf(" ORDER BY COALESCE(o.\"PaymentDate\", o.created_at) %[1]s, o.starting_date %[1]s, o.id %[1]s",
+			orderByPaymentDate))
 	} else {
-		orderBy.WriteString(fmt.Sprintf(" ORDER BY updated_at %s", "desc"))
+		orderBy.WriteString(" ORDER BY updated_at DESC, o.id DESC")
 	}
 
 	if whereCondition.String() != "" {

@@ -653,7 +653,7 @@ func buildAndGetAccountsWhereQuery(email string) (string, string, []any) {
 		whereCondition.WriteString(` LOWER("Email") = LOWER(` + args.arg(email) + `)`)
 	}
 
-	orderBy.WriteString(fmt.Sprintf(" ORDER BY updated_at %s", "desc"))
+	orderBy.WriteString(" ORDER BY updated_at DESC, id DESC")
 
 	if whereCondition.String() != "" {
 		whereString.WriteString(whereCondition.String())

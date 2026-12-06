@@ -167,7 +167,7 @@ func (o *OrdersDB) GetBlockedScheduledOrderIDs(ctx context.Context) ([]uint, err
 // charge-scheduled may be charging it, it cannot be cancelled. Only its member
 // (userKey) or, with userKey "", staff may cancel it.
 func (o *OrdersDB) CancelScheduledOrder(ctx context.Context, orderID int, userKey string) error {
-	var n int
+	var cancelled int
 	if err := o.pool.QueryRow(ctx,
 		`WITH cancelled AS (
 			UPDATE orders o SET "Status" = $2, updated_at = now() FROM accounts a
@@ -178,10 +178,10 @@ func (o *OrdersDB) CancelScheduledOrder(ctx context.Context, orderID int, userKe
 			UPDATE card_details d SET active = false FROM cancelled WHERE d.id = cancelled.card_details_id
 		)
 		SELECT COUNT(*) FROM cancelled`,
-		orderID, common.OrderStatusScheduledCancelled, common.OrderStatusScheduled, userKey).Scan(&n); err != nil {
+		orderID, common.OrderStatusScheduledCancelled, common.OrderStatusScheduled, userKey).Scan(&cancelled); err != nil {
 		return fmt.Errorf("o.pool.QueryRow: %w", err)
 	}
-	if n == 0 {
+	if cancelled == 0 {
 		return common.ErrNoRowsAffected
 	}
 	o.emitEvent(ctx, events.TypeUpdateOrder, map[string]interface{}{"order_id": orderID})

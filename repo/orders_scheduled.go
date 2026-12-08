@@ -14,13 +14,16 @@ import (
 	"github.com/Bnei-Baruch/vh-srv-orders/events"
 )
 
-// memberOrderSQL matches a recurring membership order m the monthly run still
-// collects: paid, or declined only lately (a long-declining one is a former
-// member); callers add which account.
-const memberOrderSQL = `SELECT 1 FROM orders m WHERE m."Type" = '` + common.OrderTypeRecurring +
-	`' AND m."ProductType" = '` + common.ProductTypeGlobalMembership +
+// memberOrderSQL matches a membership order m of a member who already pays: a
+// recurring one the monthly run still collects (paid, or declined only lately:
+// a long-declining one is a former member), or a paid manual one whose months
+// have not ended (vh-srv-profile sets its starting_date); callers add which account.
+const memberOrderSQL = `SELECT 1 FROM orders m WHERE m."ProductType" = '` + common.ProductTypeGlobalMembership +
+	`' AND m.deleted_at IS NULL AND ((m."Type" = '` + common.OrderTypeRecurring +
 	`' AND (m."Status" = '` + common.OrderStatusPaid + `' OR (m."Status" = '` + common.OrderStatusNoSuccess +
-	`' AND m."PaymentDate" > now() - interval '2 months')) AND m.deleted_at IS NULL`
+	`' AND m."PaymentDate" > now() - interval '2 months'))) OR (m."Type" = '` + common.OrderTypeRegular +
+	`' AND m."Status" = '` + common.OrderStatusPaid +
+	`' AND COALESCE(m.starting_date, m."PaymentDate") + make_interval(months => GREATEST(m.quantity, 1)) > now()))`
 
 // unsettledChargeSQL matches a pending payment of order s: its card may have
 // been charged (charge_success_db_fail), so it waits for billing reconcile.

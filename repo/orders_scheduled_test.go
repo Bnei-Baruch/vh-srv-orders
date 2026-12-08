@@ -624,3 +624,44 @@ func TestCouponMonths_PayingMemberWithPayLaterCoupon_NoPricePastTheMonths(t *tes
 		})
 	}
 }
+
+// Case 7: a manual member whose paid months have not ended already pays; one
+// whose months ended signs up like anyone else.
+func TestCreateScheduledOrder_ManualMember(t *testing.T) {
+	db, ctx := newTestDB(t)
+	mustCreate(t, db, ctx, chargeOnCoupon("COURSE-MANUAL"))
+	manual := func(kc string, o func(accountID int) Order) {
+		insertOrder(t, db, ctx, o(accountForKey(t, db, ctx, kc)), kc)
+		_, err := db.RedeemCoupon(ctx, kc, "COURSE-MANUAL", "IL")
+		require.NoError(t, err)
+	}
+	manual("kc-covered", func(id int) Order { return manualOrder(id, time.Now().AddDate(0, 0, -10), 1) })
+	manual("kc-prepaid", func(id int) Order { return manualOrder(id, time.Now().AddDate(0, -2, 0), 3) })
+	manual("kc-attached", func(id int) Order { // paid early: its month starts when the previous one ends
+		o := manualOrder(id, time.Now().AddDate(0, -1, -5), 1)
+		o.StartingDate = null.TimeFrom(time.Now().AddDate(0, 0, -5))
+		return o
+	})
+	manual("kc-ended", func(id int) Order { return manualOrder(id, time.Now().AddDate(0, -2, 0), 1) })
+
+	for _, kc := range []string{"kc-covered", "kc-prepaid", "kc-attached"} {
+		_, err := db.CreateScheduledOrder(ctx, scheduledReq(kc))
+		assert.ErrorIs(t, err, common.ErrCouponActiveMember, kc)
+	}
+	_, err := db.CreateScheduledOrder(ctx, scheduledReq("kc-ended"))
+	assert.NoError(t, err)
+}
+
+// Case 7: still covered by a manual payment on the charge day, the order is
+// closed instead of charging those days twice.
+func TestCloseStaleScheduledOrders_ManualMemberStillCovered(t *testing.T) {
+	db, ctx := newTestDB(t)
+	orderID := scheduledOrder(t, db, ctx, "kc-manual", time.Now().Add(-time.Hour), true)
+	order, err := db.GetOrderByID(ctx, uint(orderID))
+	require.NoError(t, err)
+	insertOrder(t, db, ctx, manualOrder(order.AccountID.Int, time.Now().AddDate(0, 0, -10), 1), "kc-manual")
+
+	closed, err := db.CloseStaleScheduledOrders(ctx)
+	require.NoError(t, err)
+	assert.Equal(t, []uint{uint(orderID)}, closed)
+}

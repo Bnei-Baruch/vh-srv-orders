@@ -130,7 +130,7 @@ func (o *OrdersDB) CloseStaleScheduledOrders(ctx context.Context) ([]uint, error
 	if err != nil {
 		return nil, fmt.Errorf("o.pool.Query: %w", err)
 	}
-	ids, err := pgx.CollectRows(rows, pgx.RowTo[uint])
+	ids, err := collectIDs(rows)
 	for _, id := range ids {
 		o.emitEvent(ctx, events.TypeUpdateOrder, map[string]interface{}{"order_id": id})
 	}
@@ -149,7 +149,7 @@ func (o *OrdersDB) GetScheduledOrderIDsDue(ctx context.Context) ([]uint, error) 
 	if err != nil {
 		return nil, fmt.Errorf("o.pool.Query: %w", err)
 	}
-	return pgx.CollectRows(rows, pgx.RowTo[uint])
+	return collectIDs(rows)
 }
 
 // GetBlockedScheduledOrderIDs lists due scheduled orders held back by a pending
@@ -162,7 +162,7 @@ func (o *OrdersDB) GetBlockedScheduledOrderIDs(ctx context.Context) ([]uint, err
 	if err != nil {
 		return nil, fmt.Errorf("o.pool.Query: %w", err)
 	}
-	return pgx.CollectRows(rows, pgx.RowTo[uint])
+	return collectIDs(rows)
 }
 
 // CancelScheduledOrder withdraws a registration before its charge day: the
@@ -190,4 +190,13 @@ func (o *OrdersDB) CancelScheduledOrder(ctx context.Context, orderID int, userKe
 	}
 	o.emitEvent(ctx, events.TypeUpdateOrder, map[string]interface{}{"order_id": orderID})
 	return nil
+}
+
+// collectIDs reads a query's id column; on an error it keeps the ids read so far.
+func collectIDs(rows pgx.Rows) ([]uint, error) {
+	ids, err := pgx.CollectRows(rows, pgx.RowTo[uint])
+	if err != nil {
+		return ids, fmt.Errorf("pgx.CollectRows: %w", err)
+	}
+	return ids, nil
 }

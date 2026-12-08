@@ -14,12 +14,13 @@ import (
 	"github.com/Bnei-Baruch/vh-srv-orders/events"
 )
 
-// memberOrderSQL matches a recurring membership order m that the monthly run
-// charges; callers add which account.
+// memberOrderSQL matches a recurring membership order m the monthly run still
+// collects: paid, or declined only lately (a long-declining one is a former
+// member); callers add which account.
 const memberOrderSQL = `SELECT 1 FROM orders m WHERE m."Type" = '` + common.OrderTypeRecurring +
 	`' AND m."ProductType" = '` + common.ProductTypeGlobalMembership +
-	`' AND m."Status" IN ('` + common.OrderStatusPaid + `', '` + common.OrderStatusNoSuccess +
-	`') AND m.deleted_at IS NULL`
+	`' AND (m."Status" = '` + common.OrderStatusPaid + `' OR (m."Status" = '` + common.OrderStatusNoSuccess +
+	`' AND m."PaymentDate" > now() - interval '2 months')) AND m.deleted_at IS NULL`
 
 // unsettledChargeSQL matches a pending payment of order s: its card may have
 // been charged (charge_success_db_fail), so it waits for billing reconcile.

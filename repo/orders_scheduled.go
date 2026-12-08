@@ -28,12 +28,12 @@ const unsettledChargeSQL = `SELECT 1 FROM payments p WHERE p."OrderID" = s.id AN
 	common.PaymentStatusPending + `'`
 
 // courseRedemptionSQL matches the member's redemption of the coupon whose
-// charge day is order s's starting date, while pricing would still apply it:
-// without it the charge would be at full price.
+// charge day is order s's starting date and falls inside its coupon months:
+// pricing then applies it, retries included (firstChargeRetrySQL).
 const courseRedemptionSQL = `SELECT 1 FROM accounts a
 	JOIN coupon_redemptions r ON r.keycloak_id = a."UserKey" AND r.revoked_at IS NULL
 	JOIN coupons c ON c.id = r.coupon_id
-	WHERE a.id = s."AccountID" AND c.charge_on = s.starting_date AND c.enabled AND now() < r.benefit_end`
+	WHERE a.id = s."AccountID" AND c.charge_on = s.starting_date AND c.enabled AND s.starting_date < r.benefit_end`
 
 // CreateScheduledOrder creates the order a pay-at-course-end coupon promises:
 // a recurring membership in Status scheduled, starting on the coupon's charge

@@ -148,8 +148,10 @@ func TestScheduled_Patch_Refused(t *testing.T) {
 	orderID := int(registerScheduled(t, a, http.StatusCreated)["data"].(map[string]interface{})["ID"].(float64))
 
 	for _, staff := range []bool{false, true} {
-		do(t, a, "PATCH", "/v2/order/"+strconv.Itoa(orderID), map[string]string{"Status": common.OrderStatusCancelled},
-			http.StatusConflict, DoOptions{isRoot: staff})
+		t.Run("staff="+strconv.FormatBool(staff), func(t *testing.T) {
+			do(t, a, "PATCH", "/v2/order/"+strconv.Itoa(orderID), map[string]string{"Status": common.OrderStatusCancelled},
+				http.StatusConflict, DoOptions{isRoot: staff})
+		})
 	}
 }
 
@@ -164,8 +166,10 @@ func TestScheduled_PatchIntoScheduled_Refused(t *testing.T) {
 		`INSERT INTO orders ("AccountID", "Amount", "Status") VALUES ($1, 10, $2) RETURNING id`,
 		accountID, common.OrderStatusPaid).Scan(&orderID))
 	for _, status := range []string{common.OrderStatusScheduled, common.OrderStatusScheduledCancelled} {
-		do(t, a, "PATCH", "/v2/order/"+strconv.Itoa(orderID), map[string]string{"Status": status},
-			http.StatusConflict, DoOptions{isRoot: true})
+		t.Run(status, func(t *testing.T) {
+			do(t, a, "PATCH", "/v2/order/"+strconv.Itoa(orderID), map[string]string{"Status": status},
+				http.StatusConflict, DoOptions{isRoot: true})
+		})
 	}
 }
 

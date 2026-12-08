@@ -694,3 +694,20 @@ func TestCloseStaleScheduledOrders_ManualMemberStillCovered(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, []uint{uint(orderID)}, closed)
 }
+
+// A member who became a helphaver after registering keeps the grant: the order
+// is closed on the charge day, not charged (the payment would cancel the grant).
+func TestCloseStaleScheduledOrders_HelphaverMeanwhile(t *testing.T) {
+	db, ctx := newTestDB(t)
+	helphaver := scheduledOrder(t, db, ctx, "kc-helphaver", time.Now().Add(-time.Hour), true)
+	insertHHGrant(t, db, ctx, "kc-helphaver", -time.Hour, 24*time.Hour)
+	ended := scheduledOrder(t, db, ctx, "kc-ended", time.Now().Add(-time.Hour), true)
+	insertHHGrant(t, db, ctx, "kc-ended", -48*time.Hour, -2*time.Hour)
+
+	closed, err := db.CloseStaleScheduledOrders(ctx)
+	require.NoError(t, err)
+	assert.Equal(t, []uint{uint(helphaver)}, closed)
+	due, err := db.GetScheduledOrderIDsDue(ctx)
+	require.NoError(t, err)
+	assert.Equal(t, []uint{uint(ended)}, due, "a grant that ended before the charge day doesn't stop it")
+}

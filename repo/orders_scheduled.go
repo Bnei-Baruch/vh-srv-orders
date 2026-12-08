@@ -30,6 +30,10 @@ const memberOrderSQL = `SELECT 1 FROM orders m WHERE m."ProductType" = '` + comm
 const unsettledChargeSQL = `SELECT 1 FROM payments p WHERE p."OrderID" = s.id AND p."PaymentStatus" = '` +
 	common.PaymentStatusPending + `'`
 
+// helphaverSQL matches an active helphaver grant of order s's member.
+const helphaverSQL = `SELECT 1 FROM hh_grants g JOIN accounts a ON g.keycloak_id = a."UserKey"
+	WHERE a.id = s."AccountID" AND g.start_date <= now() AND g.end_date > now()`
+
 // courseRedemptionSQL matches the member's redemption of the coupon whose
 // charge day is order s's starting date and falls inside its coupon months:
 // pricing then applies it, retries included (firstChargeRetrySQL).
@@ -107,7 +111,8 @@ func (o *OrdersDB) rescheduleOpenOrder(ctx context.Context, keycloakID string, c
 
 // CloseStaleScheduledOrders closes due scheduled orders that must never be
 // charged: the member meanwhile bought a membership the monthly run charges,
-// the course redemption was revoked, no card was saved by the charge day, or
+// or became a helphaver (who can't take such a coupon, and would lose the
+// grant to the payment), the course redemption was revoked, no card was saved by the charge day, or
 // the card kept declining for common.ScheduledRetryDays. Merely skipped, such an
 // order would be charged the day that membership ends. Their cards are
 // switched off, as on a cancel.
@@ -118,6 +123,7 @@ func (o *OrdersDB) CloseStaleScheduledOrders(ctx context.Context) ([]uint, error
 			WHERE s."Status" = $1 AND s.starting_date <= now() AND s.deleted_at IS NULL
 				AND NOT EXISTS (`+unsettledChargeSQL+`)
 				AND (EXISTS (`+memberOrderSQL+` AND m."AccountID" = s."AccountID")
+					OR EXISTS (`+helphaverSQL+`)
 					OR NOT EXISTS (`+courseRedemptionSQL+`)
 					OR s.card_details_id IS NULL
 					OR s.starting_date <= now() - make_interval(days => $3))

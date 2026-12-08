@@ -46,6 +46,8 @@ PAYLOAD_FILE="/tmp/billing_payload_$$.json"
 } > "${PAYLOAD_FILE}"
 trap 'rm -f "${PAYLOAD_FILE}"' EXIT
 
+set +x # keep the API key out of the cron output
+
 curl --request POST \
   --url https://api.sendgrid.com/v3/mail/send \
   --header "authorization: Bearer ${SENDGRID_API_KEY}" \

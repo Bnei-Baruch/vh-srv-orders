@@ -241,48 +241,20 @@ func (o *OrdersDB) RedeemCoupon(ctx context.Context, keycloakID, code, country s
 		return nil, fmt.Errorf("tx.QueryRow.Scan: %w", err)
 	}
 
-	// Already redeemed: say so, with the charge day, even once the coupon is
-	// full or closed, so the page may resume registering.
-	var mine bool
-	if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM coupon_redemptions WHERE coupon_id = $1 AND keycloak_id = $2)`,
-		c.ID, keycloakID).Scan(&mine); err != nil {
-		return nil, fmt.Errorf("tx.QueryRow mine: %w", err)
+	prior, err := priorRedemption(ctx, tx, c, keycloakID)
+	if err != nil {
+		return nil, err
 	}
-	if mine {
-		return &CouponRedemption{CouponID: c.ID, KeycloakID: keycloakID, ChargeOn: c.ChargeOn}, common.ErrCouponAlreadyRedeemed
+	if prior != nil {
+		return prior, common.ErrCouponAlreadyRedeemed
 	}
-
-	now := time.Now()
-	if !c.Enabled || now.Before(c.RedeemFrom) || now.After(c.RedeemUntil) {
-		return nil, common.ErrCouponInvalid
-	}
-	if !countryAllowed(c.Countries, country) {
-		if country == "" {
-			return nil, common.ErrCouponCountryRequired
-		}
-		return nil, common.ErrCouponCountryMismatch
-	}
-
-	// A helphaver can't take a pay-at-course-end coupon (product decision 12-06).
-	if c.ChargeOn.Valid {
-		if grant, err := o.GetActiveHHGrant(ctx, keycloakID); err != nil {
-			return nil, fmt.Errorf("o.GetActiveHHGrant: %w", err)
-		} else if grant != nil {
-			return nil, common.ErrCouponHelphaver
-		}
-	}
-
-	var count int
-	if err := tx.QueryRow(ctx, `SELECT COUNT(*) FROM coupon_redemptions WHERE coupon_id = $1`, c.ID).Scan(&count); err != nil {
-		return nil, fmt.Errorf("tx.QueryRow count: %w", err)
-	}
-	if count >= c.MaxRedemptions {
-		return nil, common.ErrCouponExhausted
+	if err := o.redeemable(ctx, tx, c, keycloakID, country); err != nil {
+		return nil, err
 	}
 
 	// A pay-at-course-end coupon's months start in the charge month. A member
 	// the monthly run already charges gets the coupon on that order instead.
-	benefitFrom := now
+	benefitFrom := time.Now()
 	if c.ChargeOn.Valid {
 		benefitFrom = c.ChargeOn.Time
 	}
@@ -303,6 +275,57 @@ func (o *OrdersDB) RedeemCoupon(ctx context.Context, keycloakID, code, country s
 	}
 
 	return &r, tx.Commit(ctx)
+}
+
+// priorRedemption is keycloakID's earlier redemption of c, or nil. It carries
+// the charge day only while the page may still register with it (not revoked,
+// day ahead), even once the coupon is full or closed.
+func priorRedemption(ctx context.Context, tx pgx.Tx, c Coupon, keycloakID string) (*CouponRedemption, error) {
+	var live bool
+	err := tx.QueryRow(ctx, `SELECT revoked_at IS NULL FROM coupon_redemptions WHERE coupon_id = $1 AND keycloak_id = $2`,
+		c.ID, keycloakID).Scan(&live)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("tx.QueryRow: %w", err)
+	}
+	r := &CouponRedemption{CouponID: c.ID, KeycloakID: keycloakID}
+	if live && c.ChargeOn.Valid && c.ChargeOn.Time.After(time.Now()) {
+		r.ChargeOn = c.ChargeOn
+	}
+	return r, nil
+}
+
+// redeemable refuses c to keycloakID now, from country: closed, out of its
+// countries, a pay-at-course-end coupon for a helphaver (product decision
+// 12-06), or full.
+func (o *OrdersDB) redeemable(ctx context.Context, tx pgx.Tx, c Coupon, keycloakID, country string) error {
+	now := time.Now()
+	if !c.Enabled || now.Before(c.RedeemFrom) || now.After(c.RedeemUntil) {
+		return common.ErrCouponInvalid
+	}
+	if !countryAllowed(c.Countries, country) {
+		if country == "" {
+			return common.ErrCouponCountryRequired
+		}
+		return common.ErrCouponCountryMismatch
+	}
+	if c.ChargeOn.Valid {
+		if grant, err := o.GetActiveHHGrant(ctx, keycloakID); err != nil {
+			return fmt.Errorf("o.GetActiveHHGrant: %w", err)
+		} else if grant != nil {
+			return common.ErrCouponHelphaver
+		}
+	}
+	var count int
+	if err := tx.QueryRow(ctx, `SELECT COUNT(*) FROM coupon_redemptions WHERE coupon_id = $1`, c.ID).Scan(&count); err != nil {
+		return fmt.Errorf("tx.QueryRow count: %w", err)
+	}
+	if count >= c.MaxRedemptions {
+		return common.ErrCouponExhausted
+	}
+	return nil
 }
 
 func countryAllowed(countries []string, country string) bool {

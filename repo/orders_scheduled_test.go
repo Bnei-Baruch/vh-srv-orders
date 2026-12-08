@@ -117,6 +117,29 @@ func TestRedeemCoupon_ChargeOn_RetryWhenFullOrClosed(t *testing.T) {
 	assert.True(t, chargeOn.Equal(r.ChargeOn.Time))
 }
 
+// Entered again after a revoke or after the charge day, the code no longer sends
+// the page back to registering: the 409 carries no charge day.
+func TestRedeemCoupon_ChargeOn_AgainAfterRevokeOrChargeDay_NoChargeDay(t *testing.T) {
+	db, ctx := newTestDB(t)
+	mustCreate(t, db, ctx, chargeOnCoupon("COURSE-AGAIN"))
+	for _, kc := range []string{"kc-revoked", "kc-late"} {
+		_, err := db.RedeemCoupon(ctx, kc, "COURSE-AGAIN", "IL")
+		require.NoError(t, err)
+	}
+	_, err := db.pool.Exec(ctx, `UPDATE coupon_redemptions SET revoked_at = now() WHERE keycloak_id = 'kc-revoked'`)
+	require.NoError(t, err)
+
+	r, err := db.RedeemCoupon(ctx, "kc-revoked", "COURSE-AGAIN", "IL")
+	assert.ErrorIs(t, err, common.ErrCouponAlreadyRedeemed)
+	assert.False(t, r.ChargeOn.Valid, "revoked")
+
+	_, err = db.pool.Exec(ctx, `UPDATE coupons SET charge_on = now() - interval '1 hour' WHERE code = 'COURSE-AGAIN'`)
+	require.NoError(t, err)
+	r, err = db.RedeemCoupon(ctx, "kc-late", "COURSE-AGAIN", "IL")
+	assert.ErrorIs(t, err, common.ErrCouponAlreadyRedeemed)
+	assert.False(t, r.ChargeOn.Valid, "after the charge day")
+}
+
 func TestRedeemCoupon_ChargeOn_MemberGetsItOnTheirOrder(t *testing.T) {
 	db, ctx := newTestDB(t)
 	c := mustCreate(t, db, ctx, chargeOnCoupon("COURSE-BBBBB"))

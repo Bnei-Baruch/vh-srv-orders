@@ -166,7 +166,8 @@ func (o *OrdersDB) RevokeRedemption(ctx context.Context, couponID, redemptionID 
 
 // RestoreRedemption undoes RevokeRedemption. The row never left the cap and
 // UNIQUE(coupon_id, keycloak_id) blocks a new redemption, so this is the only
-// way back; an ended benefit_end or a disabled coupon still yields no discount.
+// way back. An ended benefit_end or a disabled coupon still yields no discount,
+// and a scheduled order CloseStaleScheduledOrders already closed stays closed.
 func (o *OrdersDB) RestoreRedemption(ctx context.Context, couponID, redemptionID int) error {
 	res, err := o.pool.Exec(ctx,
 		`UPDATE coupon_redemptions SET revoked_at = NULL

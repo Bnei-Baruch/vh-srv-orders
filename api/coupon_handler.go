@@ -442,7 +442,7 @@ func (o *CouponAPI) setRedemptionRevoked(c *gin.Context, apply func(context.Cont
 			c.Status(http.StatusNotFound)
 		} else {
 			c.Status(http.StatusInternalServerError)
-			_ = c.Error(fmt.Errorf("%s redemption %d: %w", message, redemptionID, err))
+			_ = c.Error(fmt.Errorf("setRedemptionRevoked(%s): %w", message, err))
 		}
 		return
 	}

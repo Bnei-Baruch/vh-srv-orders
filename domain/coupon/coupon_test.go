@@ -142,3 +142,18 @@ func TestValidate_ChargeOn_RedeemUntilMustNotPassIt(t *testing.T) {
 	f.RedeemUntil = chargeOn.Add(time.Second)
 	assert.ErrorContains(t, Validate(f), "redeem_until must not be after charge_on")
 }
+
+// A 1-month coupon's retries must fit in its month: charged on the 18th of a 31-day month they do, on the 19th not.
+func TestValidate_ChargeOn_RetriesFitTheCouponMonths(t *testing.T) {
+	chargeOn := time.Date(2027, 3, 18, 0, 0, 0, 0, time.UTC)
+	f := Fields{Type: TypePercent, DiscountPct: ptrF(50), BenefitMonths: ptrI(1),
+		RedeemUntil: time.Now(), MaxRedemptions: 25, ChargeOn: &chargeOn}
+	require.NoError(t, Validate(f))
+
+	late := chargeOn.AddDate(0, 0, 1)
+	f.ChargeOn = &late
+	assert.ErrorContains(t, Validate(f), "charge_on must be at least 14 days before the coupon months end")
+
+	f.BenefitMonths = ptrI(2)
+	assert.NoError(t, Validate(f), "a second month leaves room for the retries")
+}

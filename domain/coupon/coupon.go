@@ -10,6 +10,8 @@ import (
 	"math/big"
 	"strings"
 	"time"
+
+	"github.com/Bnei-Baruch/vh-srv-orders/common"
 )
 
 const (
@@ -83,6 +85,10 @@ func Validate(f Fields) error {
 		}
 		if f.RedeemUntil.After(*f.ChargeOn) {
 			return fmt.Errorf("redeem_until must not be after charge_on")
+		}
+		// A declined first charge is retried at the coupon price, so within its months.
+		if _, end, _ := BenefitWindow(f.BenefitMonths, nil, nil, *f.ChargeOn); f.ChargeOn.AddDate(0, 0, common.ScheduledRetryDays).After(end) {
+			return fmt.Errorf("charge_on must be at least %d days before the coupon months end", common.ScheduledRetryDays)
 		}
 	}
 	return nil

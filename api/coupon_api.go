@@ -17,6 +17,7 @@ type couponRepo interface {
 	CountCouponRedemptions(ctx context.Context, couponID int) (int, error)
 	ListCouponRedemptions(ctx context.Context, couponID int) ([]repo.CouponRedemptionDetail, error)
 	RevokeRedemption(ctx context.Context, couponID, redemptionID int) error
+	RestoreRedemption(ctx context.Context, couponID, redemptionID int) error
 	GetMyCoupons(ctx context.Context, keycloakID string) ([]repo.MyCoupon, error)
 	RedeemCoupon(ctx context.Context, keycloakID, code, country string) (*repo.CouponRedemption, error)
 

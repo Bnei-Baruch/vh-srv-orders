@@ -277,6 +277,7 @@ func (a *App) initRoutes(auth ...gin.HandlerFunc) {
 		couponGroup.GET("/:id/redemptions", a.couponAPI.handleGetCouponRedemptions)
 		couponGroup.PATCH("/:id", a.couponAPI.handleUpdateCoupon)
 		couponGroup.DELETE("/:id/redemption/:rid", a.couponAPI.handleRevokeRedemption)
+		couponGroup.POST("/:id/redemption/:rid/restore", a.couponAPI.handleRestoreRedemption)
 	}
 
 	a.gEngine.GET("/status/:email", a.ordersAPI.status)

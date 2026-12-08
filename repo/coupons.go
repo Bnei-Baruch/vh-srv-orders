@@ -279,7 +279,7 @@ func (o *OrdersDB) RedeemCoupon(ctx context.Context, keycloakID, code, country s
 
 // priorRedemption is keycloakID's earlier redemption of c, or nil. It carries
 // the charge day only while the page may still register with it (not revoked,
-// day ahead), even once the coupon is full or closed.
+// coupon enabled, day ahead), even once the coupon is full or closed.
 func priorRedemption(ctx context.Context, tx pgx.Tx, c Coupon, keycloakID string) (*CouponRedemption, error) {
 	var live bool
 	err := tx.QueryRow(ctx, `SELECT revoked_at IS NULL FROM coupon_redemptions WHERE coupon_id = $1 AND keycloak_id = $2`,
@@ -291,7 +291,7 @@ func priorRedemption(ctx context.Context, tx pgx.Tx, c Coupon, keycloakID string
 		return nil, fmt.Errorf("tx.QueryRow: %w", err)
 	}
 	r := &CouponRedemption{CouponID: c.ID, KeycloakID: keycloakID}
-	if live && c.ChargeOn.Valid && c.ChargeOn.Time.After(time.Now()) {
+	if live && c.Enabled && c.ChargeOn.Valid && c.ChargeOn.Time.After(time.Now()) {
 		r.ChargeOn = c.ChargeOn
 	}
 	return r, nil

@@ -290,7 +290,7 @@ dispatchLoop:
 	if breaker.tripped.Load() {
 		// The callers report it to Sentry and the log; reporting it here too gave
 		// two events per stop.
-		return int(successCount), fmt.Errorf("%w: at least %d orders in a row; %d of %d orders left untouched (flag torenew) for a re-run of billing start",
+		return int(successCount), fmt.Errorf("%w: at least %d orders in a row; %d of %d orders left untouched for a re-run of the same command",
 			ErrChargeStoppedOnCredential, credentialStopThreshold, untouched, len(orders))
 	}
 

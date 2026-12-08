@@ -138,6 +138,12 @@ func TestRedeemCoupon_ChargeOn_AgainAfterRevokeOrChargeDay_NoChargeDay(t *testin
 	r, err = db.RedeemCoupon(ctx, "kc-late", "COURSE-AGAIN", "IL")
 	assert.ErrorIs(t, err, common.ErrCouponAlreadyRedeemed)
 	assert.False(t, r.ChargeOn.Valid, "after the charge day")
+
+	_, err = db.pool.Exec(ctx, `UPDATE coupons SET charge_on = now() + interval '1 day', enabled = false WHERE code = 'COURSE-AGAIN'`)
+	require.NoError(t, err)
+	r, err = db.RedeemCoupon(ctx, "kc-late", "COURSE-AGAIN", "IL")
+	assert.ErrorIs(t, err, common.ErrCouponAlreadyRedeemed)
+	assert.False(t, r.ChargeOn.Valid, "coupon disabled")
 }
 
 func TestRedeemCoupon_ChargeOn_MemberGetsItOnTheirOrder(t *testing.T) {

@@ -5,8 +5,9 @@
 #
 # Usage: charge_scheduled.sh [args...]
 #
-# All arguments are forwarded to `orders billing charge-scheduled`. A second run
-# while one is going fails on the lock instead of charging the same orders twice.
+# All arguments are forwarded to `orders billing charge-scheduled`. It shares one
+# lock with billing.sh and waits for it: overlapping with the monthly run could
+# charge a member both there and here.
 #
 # Required env: SENDGRID_API_KEY
 
@@ -23,7 +24,7 @@ cleanup() {
 }
 
 cd ${BASE_DIR} &&
-  flock -n /tmp/charge_scheduled.lock ./orders billing charge-scheduled "$@" >>"${LOG_FILE}" 2>&1
+  flock /tmp/billing.lock ./orders billing charge-scheduled "$@" >>"${LOG_FILE}" 2>&1
 
 EXIT_CODE=$?
 

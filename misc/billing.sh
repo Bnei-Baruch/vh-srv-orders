@@ -27,7 +27,7 @@ cleanup() {
 }
 
 cd ${BASE_DIR} &&
-  ./orders billing start "$@" >>"${LOG_FILE}" 2>&1
+  flock /tmp/billing.lock ./orders billing start "$@" >>"${LOG_FILE}" 2>&1
 
 EXIT_CODE=$?
 

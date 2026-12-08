@@ -650,10 +650,12 @@ type CouponRedemption struct {
 	RevokedAt    null.Time `json:"revoked_at"`
 }
 
-// CouponRedemptionDetail is a redemption joined with the member's email (admin view).
+// CouponRedemptionDetail is a redemption joined with the member's name and email (admin view).
 type CouponRedemptionDetail struct {
 	CouponRedemption
-	Email string `json:"email"`
+	Email     string `json:"email"`
+	FirstName string `json:"first_name"`
+	LastName  string `json:"last_name"`
 }
 
 // MyCoupon is a caller's active/upcoming redemption for the /mine endpoint.

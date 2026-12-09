@@ -28,6 +28,7 @@ const memberOrderSQL = `SELECT 1 FROM orders m WHERE m."ProductType" = '` + comm
 
 // memberOfAccountSQL matches memberOrderSQL for the member of account acc (an
 // SQL expression): on any account sharing its email, as profile evaluates membership.
+// Linked spouses are not told apart: none share an email (0 of 82 on prod, 12-09).
 func memberOfAccountSQL(acc string) string {
 	return memberOrderSQL + ` AND m."AccountID" IN (SELECT b.id FROM accounts b JOIN accounts x ON x.id = ` + acc +
 		` AND (b.id = x.id OR LOWER(b."Email") = LOWER(NULLIF(x."Email", ''))))`

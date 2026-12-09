@@ -312,9 +312,11 @@ func (o *OrdersDB) redeemable(ctx context.Context, tx pgx.Tx, c Coupon, keycloak
 		return common.ErrCouponCountryMismatch
 	}
 	if c.ChargeOn.Valid {
-		if grant, err := o.GetActiveHHGrant(ctx, keycloakID); err != nil {
-			return fmt.Errorf("o.GetActiveHHGrant: %w", err)
-		} else if grant != nil {
+		var helphaver bool
+		if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM hh_grants
+			WHERE keycloak_id = $1 AND start_date <= now() AND end_date > now())`, keycloakID).Scan(&helphaver); err != nil {
+			return fmt.Errorf("tx.QueryRow [helphaver]: %w", err)
+		} else if helphaver {
 			return common.ErrCouponHelphaver
 		}
 	}

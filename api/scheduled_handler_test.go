@@ -139,20 +139,45 @@ func TestScheduled_Register_StaffForOthers_Forbidden(t *testing.T) {
 	assert.Equal(t, http.StatusForbidden, w.Code, w.Body.String())
 }
 
-func TestScheduled_Patch_Refused(t *testing.T) {
+// vh-srv-profile's membership cancel PATCHes every order of the member to cancelled: a registration is withdrawn
+// (a due one too, its retries stopped) and stays scheduled_cancelled; other PATCHes stay refused.
+func TestScheduled_PatchCancelled_Withdraws(t *testing.T) {
 	a := NewTestApp(t)
 	defer CloseTestApp(a)
 	ensureUserAccount(t, a)
 	_, code := createCourseCoupon(t, a)
 	POST(t, a, "/v2/coupon/redeem", map[string]string{"code": code}, http.StatusCreated)
 	orderID := int(registerScheduled(t, a, http.StatusCreated)["data"].(map[string]interface{})["ID"].(float64))
+	path := "/v2/order/" + strconv.Itoa(orderID)
+	ctx := context.Background()
+	_, err := a.testPool(t).Exec(ctx, `UPDATE orders SET starting_date = now() - interval '1 day' WHERE id = $1`, orderID)
+	require.NoError(t, err, "in its retry days")
 
+	do(t, a, "PATCH", path, map[string]interface{}{"Amount": 1}, http.StatusConflict, DoOptions{isRoot: true})
 	for _, staff := range []bool{false, true} {
 		t.Run("staff="+strconv.FormatBool(staff), func(t *testing.T) {
-			do(t, a, "PATCH", "/v2/order/"+strconv.Itoa(orderID), map[string]string{"Status": common.OrderStatusCancelled},
-				http.StatusConflict, DoOptions{isRoot: staff})
+			do(t, a, "PATCH", path, map[string]string{"Status": common.OrderStatusCancelled}, http.StatusOK, DoOptions{isRoot: staff})
+			var status string
+			require.NoError(t, a.testPool(t).QueryRow(ctx, `SELECT "Status" FROM orders WHERE id = $1`, orderID).Scan(&status))
+			assert.Equal(t, common.OrderStatusScheduledCancelled, status)
 		})
 	}
+}
+
+// One with an unsettled charge waits for billing reconcile.
+func TestScheduled_PatchCancelled_UnsettledCharge_Conflict(t *testing.T) {
+	a := NewTestApp(t)
+	defer CloseTestApp(a)
+	ensureUserAccount(t, a)
+	_, code := createCourseCoupon(t, a)
+	POST(t, a, "/v2/coupon/redeem", map[string]string{"code": code}, http.StatusCreated)
+	orderID := int(registerScheduled(t, a, http.StatusCreated)["data"].(map[string]interface{})["ID"].(float64))
+	_, err := a.testPool(t).Exec(context.Background(),
+		`INSERT INTO payments ("OrderID", "PaymentStatus") VALUES ($1, $2)`, orderID, common.PaymentStatusPending)
+	require.NoError(t, err)
+
+	do(t, a, "PATCH", "/v2/order/"+strconv.Itoa(orderID), map[string]string{"Status": common.OrderStatusCancelled},
+		http.StatusConflict, DoOptions{isRoot: true})
 }
 
 func TestScheduled_PatchIntoScheduled_Refused(t *testing.T) {

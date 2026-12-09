@@ -65,7 +65,7 @@ func (o *OrdersAPI) handleOrderCancelScheduled(c *gin.Context) {
 		userKey = ""
 	}
 
-	if err := o.repo.CancelScheduledOrder(c.Request.Context(), id, userKey); err != nil {
+	if err := o.repo.CancelScheduledOrder(c.Request.Context(), id, userKey, false); err != nil {
 		if errors.Is(err, common.ErrNoRowsAffected) {
 			c.JSON(http.StatusNotFound, gin.H{"error": "no cancellable scheduled order of yours with this id"})
 		} else {

@@ -415,6 +415,7 @@ func (o *OrdersAPI) handleCreateOffline(c *gin.Context) {
 
 // refuseCoursePatch answers and reports true when the PATCH touches a course registration: one is made only by
 // registering and changes only through cancel-scheduled, which guards the charge day and switches the card off.
+// Setting it cancelled (vh-srv-profile's membership cancel) withdraws it, its retries too, as cancel-scheduled would.
 func (o *OrdersAPI) refuseCoursePatch(c *gin.Context, id int, req repo.Order) bool {
 	status, err := o.repo.GetOrderStatus(c.Request.Context(), uint(id))
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -428,6 +429,20 @@ func (o *OrdersAPI) refuseCoursePatch(c *gin.Context, id int, req repo.Order) bo
 	}
 	isCourse := func(s null.String) bool {
 		return s.String == common.OrderStatusScheduled || s.String == common.OrderStatusScheduledCancelled
+	}
+	if isCourse(status) && req.Status.String == common.OrderStatusCancelled {
+		if status.String == common.OrderStatusScheduled {
+			if err := o.repo.CancelScheduledOrder(c.Request.Context(), id, "", true); errors.Is(err, common.ErrNoRowsAffected) {
+				c.JSON(http.StatusConflict, gin.H{"error": "the course registration is being charged; retry later"})
+				return true
+			} else if err != nil {
+				c.Status(http.StatusInternalServerError)
+				_ = c.Error(fmt.Errorf("repo.CancelScheduledOrder: %w", err))
+				return true
+			}
+		}
+		c.JSON(http.StatusOK, gin.H{"message": "Updated!", "success": true})
+		return true
 	}
 	if isCourse(status) || isCourse(req.Status) {
 		c.JSON(http.StatusConflict, gin.H{"error": "a course registration is made by registering and cancelled through /v2/order/:id/cancel-scheduled"})

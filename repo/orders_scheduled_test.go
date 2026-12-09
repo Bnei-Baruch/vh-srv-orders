@@ -268,7 +268,7 @@ func TestCancelScheduledOrder_WithdrawsOrderAndCard_MayRegisterAgain(t *testing.
 	cardID := activeCard(t, db, ctx, order.AccountID.Int)
 	require.NoError(t, db.PatchOrderByID(ctx, Order{CardDetailsId: null.IntFrom(cardID)}, order.ID))
 
-	require.NoError(t, db.CancelScheduledOrder(ctx, order.ID, ""))
+	require.NoError(t, db.CancelScheduledOrder(ctx, order.ID, "", false))
 
 	got, err := db.GetOrderByID(ctx, uint(order.ID))
 	require.NoError(t, err)
@@ -277,7 +277,7 @@ func TestCancelScheduledOrder_WithdrawsOrderAndCard_MayRegisterAgain(t *testing.
 	require.NoError(t, err)
 	assert.False(t, card.Active.Bool, "the saved card is switched off")
 
-	assert.ErrorIs(t, db.CancelScheduledOrder(ctx, order.ID, ""), common.ErrNoRowsAffected, "only once")
+	assert.ErrorIs(t, db.CancelScheduledOrder(ctx, order.ID, "", false), common.ErrNoRowsAffected, "only once")
 	again, err := db.CreateScheduledOrder(ctx, scheduledReq("kc-student"))
 	require.NoError(t, err, "the redemption stays, so a change of mind needs no support")
 	assert.NotEqual(t, order.ID, again.ID)
@@ -288,7 +288,7 @@ func TestCancelScheduledOrder_LeavesOtherOrdersAlone(t *testing.T) {
 	accountID := accountForKey(t, db, ctx, "kc-member")
 	paid := insertOrder(t, db, ctx, renewableOrder(accountID, common.OrderStatusPaid, time.Now()), "kc-member")
 
-	assert.ErrorIs(t, db.CancelScheduledOrder(ctx, paid, ""), common.ErrNoRowsAffected)
+	assert.ErrorIs(t, db.CancelScheduledOrder(ctx, paid, "", false), common.ErrNoRowsAffected)
 	got, err := db.GetOrderByID(ctx, uint(paid))
 	require.NoError(t, err)
 	assert.Equal(t, common.OrderStatusPaid, got.Status.String)
@@ -410,7 +410,7 @@ func TestCancelScheduledOrder_NotFromTheChargeDay(t *testing.T) {
 	db, ctx := newTestDB(t)
 	orderID := scheduledOrder(t, db, ctx, "kc-due", time.Now().Add(-time.Hour), true)
 
-	assert.ErrorIs(t, db.CancelScheduledOrder(ctx, orderID, ""), common.ErrNoRowsAffected,
+	assert.ErrorIs(t, db.CancelScheduledOrder(ctx, orderID, "", false), common.ErrNoRowsAffected,
 		"charge-scheduled may be charging it, so a cancel cannot race the charge")
 }
 
@@ -418,8 +418,8 @@ func TestCancelScheduledOrder_OnlyByItsMember(t *testing.T) {
 	db, ctx := newTestDB(t)
 	orderID := scheduledOrder(t, db, ctx, "kc-student", nextMonthTenth(), true)
 
-	assert.ErrorIs(t, db.CancelScheduledOrder(ctx, orderID, "kc-other"), common.ErrNoRowsAffected)
-	assert.NoError(t, db.CancelScheduledOrder(ctx, orderID, "kc-student"))
+	assert.ErrorIs(t, db.CancelScheduledOrder(ctx, orderID, "kc-other", false), common.ErrNoRowsAffected)
+	assert.NoError(t, db.CancelScheduledOrder(ctx, orderID, "kc-student", false))
 }
 
 func TestCreateScheduledOrder_RepeatedSameDayKeepsTheCard(t *testing.T) {

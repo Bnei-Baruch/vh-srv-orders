@@ -35,11 +35,12 @@ const helphaverSQL = `SELECT 1 FROM hh_grants g JOIN accounts a ON g.keycloak_id
 	WHERE a.id = s."AccountID" AND g.start_date <= now() AND g.end_date > now()`
 
 // courseRedemptionSQL matches the member's redemption of the coupon whose
-// charge day is order s's starting date and falls inside its coupon months.
+// charge day is order s's starting date, while its coupon months last: the
+// order is only ever charged the coupon price.
 const courseRedemptionSQL = `SELECT 1 FROM accounts a
 	JOIN coupon_redemptions r ON r.keycloak_id = a."UserKey" AND r.revoked_at IS NULL
 	JOIN coupons c ON c.id = r.coupon_id
-	WHERE a.id = s."AccountID" AND c.charge_on = s.starting_date AND c.enabled AND s.starting_date < r.benefit_end`
+	WHERE a.id = s."AccountID" AND c.charge_on = s.starting_date AND c.enabled AND now() < r.benefit_end`
 
 // CreateScheduledOrder creates the order a pay-at-course-end coupon promises:
 // a recurring membership in Status scheduled, starting on the coupon's charge
@@ -111,7 +112,8 @@ func (o *OrdersDB) rescheduleOpenOrder(ctx context.Context, keycloakID string, c
 // CloseStaleScheduledOrders closes due scheduled orders that must never be
 // charged: the member meanwhile bought a membership the monthly run charges,
 // or became a helphaver (who can't take such a coupon, and would lose the
-// grant to the payment), the course redemption was revoked, no card was saved by the charge day, or
+// grant to the payment), the course redemption was revoked or its coupon months
+// ended (a retry would charge the full price), no card was saved by the charge day, or
 // the card kept declining for common.ScheduledRetryDays. Merely skipped, such an
 // order would be charged the day that membership ends. Their cards are
 // switched off, as on a cancel.

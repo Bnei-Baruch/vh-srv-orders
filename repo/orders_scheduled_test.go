@@ -532,7 +532,7 @@ func TestRedeemCoupon_ChargeOn_HelphaverRefused(t *testing.T) {
 }
 
 // The coupon-months cases: a coupon prices a payment made inside its calendar
-// months only, a pay-later order's retried first charge included.
+// months only; a pay-later order is not charged after them.
 
 // manualOrder is a paid manual membership payment for quantity months.
 func manualOrder(accountID int, paymentDate time.Time, quantity int) Order {
@@ -589,34 +589,20 @@ func TestCouponMonths_FirstChargePaid_NoPriceAfterTheMonths(t *testing.T) {
 	assert.False(t, couponPriced(t, db, ctx, "kc-student"))
 }
 
-// Cases 3b and 6: a 1-month coupon charged late in the month; its declined first
-// charge is still retried after the month ends, at the full price as any late payment.
-func TestCouponMonths_DeclinedFirstCharge_RetriedAtFullPricePastTheMonths(t *testing.T) {
-	db, ctx := newTestDB(t)
-	retrying := scheduledOrder(t, db, ctx, "kc-retrying", time.Now().AddDate(0, 0, -3), true)
-	endMonths(t, db, ctx, "kc-retrying")
-
-	assert.False(t, couponPriced(t, db, ctx, "kc-retrying"))
-	closed, err := db.CloseStaleScheduledOrders(ctx)
-	require.NoError(t, err)
-	assert.Empty(t, closed)
-	due, err := db.GetScheduledOrderIDsDue(ctx)
-	require.NoError(t, err)
-	assert.Equal(t, []uint{uint(retrying)}, due)
-}
-
-// A charge day after the coupon months never had the coupon price: the order is closed.
-func TestCouponMonths_ChargeDayAfterTheMonths_Closed(t *testing.T) {
+// Cases 3b and 6: a 1-month coupon charged late in the month; once the month ends
+// its declined first charge is not retried, as that would charge the full price.
+func TestCouponMonths_DeclinedFirstCharge_ClosedWhenTheMonthsEnd(t *testing.T) {
 	db, ctx := newTestDB(t)
 	orderID := scheduledOrder(t, db, ctx, "kc-student", time.Now().AddDate(0, 0, -3), true)
-	_, err := db.pool.Exec(ctx, `UPDATE coupon_redemptions SET benefit_start = now() - interval '1 month',
-		benefit_end = now() - interval '4 days' WHERE keycloak_id = 'kc-student'`)
-	require.NoError(t, err)
+	endMonths(t, db, ctx, "kc-student")
 
 	assert.False(t, couponPriced(t, db, ctx, "kc-student"))
 	closed, err := db.CloseStaleScheduledOrders(ctx)
 	require.NoError(t, err)
 	assert.Equal(t, []uint{uint(orderID)}, closed)
+	due, err := db.GetScheduledOrderIDsDue(ctx)
+	require.NoError(t, err)
+	assert.Empty(t, due)
 }
 
 // Case 4: a 2-month coupon's declined first charge is retried inside its months.

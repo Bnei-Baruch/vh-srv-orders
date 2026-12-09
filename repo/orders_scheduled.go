@@ -90,8 +90,8 @@ func (o *OrdersDB) CreateScheduledOrder(ctx context.Context, req RequestOrder) (
 // rescheduleOpenOrder moves the user's open scheduled order to chargeOn, so a
 // leftover from an earlier course is not charged on that course's day. A card
 // checked against another day is dropped (left active: no order uses it), so
-// the page saves one again. A due
-// order, which charge-scheduled may be charging or retrying, stays as it is.
+// the page saves one again. A due order, which charge-scheduled may be
+// charging or retrying, stays as it is.
 func (o *OrdersDB) rescheduleOpenOrder(ctx context.Context, keycloakID string, chargeOn time.Time) (*Order, error) {
 	var id uint
 	if err := o.pool.QueryRow(ctx,
@@ -187,9 +187,8 @@ func (o *OrdersDB) CancelScheduledOrder(ctx context.Context, orderID int, userKe
 	if _, err := tx.Exec(ctx, `SELECT 1 FROM orders WHERE id = $1 FOR UPDATE`, orderID); err != nil {
 		return fmt.Errorf("tx.Exec [lock]: %w", err)
 	}
-	var found int
 	var unsettled bool
-	if err := tx.QueryRow(ctx,
+	err = tx.QueryRow(ctx,
 		`WITH target AS (
 			SELECT s.id, EXISTS (`+unsettledChargeSQL+`) AS unsettled FROM orders s JOIN accounts a ON a.id = s."AccountID"
 			WHERE s.id = $1 AND s."Status" = $3 AND ($4 = '' OR a."UserKey" = $4)
@@ -199,15 +198,15 @@ func (o *OrdersDB) CancelScheduledOrder(ctx context.Context, orderID int, userKe
 		), card_off AS (
 			UPDATE card_details d SET active = false FROM cancelled WHERE d.id = cancelled.card_details_id
 		)
-		SELECT COUNT(*), COALESCE(bool_or(unsettled), false) FROM target`,
-		orderID, common.OrderStatusScheduledCancelled, common.OrderStatusScheduled, userKey).Scan(&found, &unsettled); err != nil {
-		return fmt.Errorf("tx.QueryRow: %w", err)
-	}
+		SELECT unsettled FROM target`,
+		orderID, common.OrderStatusScheduledCancelled, common.OrderStatusScheduled, userKey).Scan(&unsettled)
 	switch {
+	case errors.Is(err, pgx.ErrNoRows):
+		return common.ErrNoRowsAffected
+	case err != nil:
+		return fmt.Errorf("tx.QueryRow: %w", err)
 	case unsettled:
 		return common.ErrScheduledUnsettled
-	case found == 0:
-		return common.ErrNoRowsAffected
 	}
 	if err := tx.Commit(ctx); err != nil {
 		return fmt.Errorf("tx.Commit: %w", err)

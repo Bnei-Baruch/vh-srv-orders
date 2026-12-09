@@ -236,9 +236,9 @@ func waitForLockWait(t *testing.T, db *OrdersDB, ctx context.Context) {
 	t.Helper()
 	require.Eventually(t, func() bool {
 		var waiting bool
-		require.NoError(t, db.pool.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM pg_stat_activity
-			WHERE datname = current_database() AND wait_event_type = 'Lock')`).Scan(&waiting))
-		return waiting
+		err := db.pool.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM pg_stat_activity
+			WHERE datname = current_database() AND wait_event_type = 'Lock')`).Scan(&waiting)
+		return err == nil && waiting
 	}, 5*time.Second, 10*time.Millisecond)
 }
 

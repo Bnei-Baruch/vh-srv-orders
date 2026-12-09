@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"time"
 
+	"github.com/Bnei-Baruch/vh-srv-orders/common"
 	"github.com/Bnei-Baruch/vh-srv-orders/domain/pricing"
 	"github.com/Bnei-Baruch/vh-srv-orders/events"
 	"github.com/Bnei-Baruch/vh-srv-orders/pkg/pelecard"
@@ -159,7 +160,13 @@ func (s *BillingService) ChargeScheduled(ctx context.Context, maxWorkers int) (i
 	if err != nil {
 		return 0, fmt.Errorf("GetScheduledOrderIDsDue: %w", err)
 	}
-	return s.chargeOrders(ctx, orderIDs, maxWorkers)
+	count, pricingErrors, err := s.chargeOrders(ctx, orderIDs, maxWorkers)
+	if pricingErrors > 0 { // no billing re-run retries these: they are closed after the retry days
+		perr := fmt.Errorf("%d due scheduled orders failed pricing or card loading (flag %s)", pricingErrors, common.OrderFlagPricingError)
+		utils.LogFor(ctx).Error("Scheduled orders not priced", slog.Any("err", perr))
+		utils.SentryFor(ctx).CaptureException(perr)
+	}
+	return count, err
 }
 
 // flagAndSkipOperations handles flagging orders and skipping operations

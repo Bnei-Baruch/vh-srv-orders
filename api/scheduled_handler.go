@@ -25,8 +25,9 @@ func (o *OrdersAPI) handleTransactionScheduled(c *gin.Context) {
 		return
 	}
 	// Only the member registers (the page they save a card on); staff only cancel.
-	isAuthUser, _, keycloakID := o.isAuthUserOrHasAnyRole(c)
-	if !isAuthUser {
+	keycloakID, ok := o.getUserKeyFromRequest(c)
+	if !ok {
+		c.Status(http.StatusForbidden)
 		return
 	}
 	if !o.isEmailOwnerOrHasAnyRole(c, req.Email.String) {

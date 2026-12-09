@@ -649,7 +649,7 @@ type CouponRedemption struct {
 	BenefitStart time.Time `json:"benefit_start"`
 	BenefitEnd   time.Time `json:"benefit_end"`
 	RevokedAt    null.Time `json:"revoked_at"`
-	ChargeOn     null.Time `json:"charge_on"` // set by RedeemCoupon only
+	ChargeOn     null.Time `json:"-"` // set by RedeemCoupon only; the redeem response renders it as a day
 }
 
 // CouponRedemptionDetail is a redemption joined with the member's name and email (admin view).

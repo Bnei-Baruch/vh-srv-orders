@@ -70,15 +70,17 @@ func (s *BillingService) chargeWithPricing(ctx context.Context, maxWorkers int) 
 	if err != nil {
 		return 0, fmt.Errorf("GetOrderIDsToRenew: %w", err)
 	}
-	return s.chargeOrders(ctx, orderIDs, maxWorkers)
+	count, _, err := s.chargeOrders(ctx, orderIDs, maxWorkers)
+	return count, err
 }
 
-// chargeOrders prices and charges the given orders (both phases above).
-func (s *BillingService) chargeOrders(ctx context.Context, orderIDs []uint, maxWorkers int) (int, error) {
+// chargeOrders prices and charges the given orders (both phases above); it also
+// returns how many failed pricing (flagged pricing_error).
+func (s *BillingService) chargeOrders(ctx context.Context, orderIDs []uint, maxWorkers int) (int, int, error) {
 	log := utils.LogFor(ctx)
 	if len(orderIDs) == 0 {
 		log.Info("No orders to renew")
-		return 0, nil
+		return 0, 0, nil
 	}
 	log.Info("Orders collected for renewal", slog.Int("total", len(orderIDs)))
 
@@ -90,13 +92,14 @@ func (s *BillingService) chargeOrders(ctx context.Context, orderIDs []uint, maxW
 
 	if len(resolved) == 0 {
 		log.Warn("All orders failed pricing resolution")
-		return 0, nil
+		return 0, pricingErrors, nil
 	}
 
 	logDiscountStats(log, resolved)
 
 	// Phase 2: Charge resolved orders concurrently
-	return s.chargeResolved(ctx, resolved, maxWorkers)
+	count, err := s.chargeResolved(ctx, resolved, maxWorkers)
+	return count, pricingErrors, err
 }
 
 // preResolve loads renewal data and resolves pricing for all orders concurrently.

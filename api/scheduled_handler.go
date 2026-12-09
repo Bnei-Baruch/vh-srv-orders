@@ -50,7 +50,7 @@ func (o *OrdersAPI) handleTransactionScheduled(c *gin.Context) {
 }
 
 // handleOrderCancelScheduled lets the member or back office withdraw a
-// pay-at-course-end registration before its first charge.
+// pay-at-course-end registration that was not charged yet.
 func (o *OrdersAPI) handleOrderCancelScheduled(c *gin.Context) {
 	isAuthUser, isAdmin, keycloakID := o.isAuthUserOrHasAnyRole(c, common.RoleAdmin, common.RoleRoot)
 	if !isAuthUser {
@@ -66,7 +66,7 @@ func (o *OrdersAPI) handleOrderCancelScheduled(c *gin.Context) {
 		userKey = ""
 	}
 
-	if err := o.repo.CancelScheduledOrder(c.Request.Context(), id, userKey, false); err != nil {
+	if err := o.repo.CancelScheduledOrder(c.Request.Context(), id, userKey); err != nil {
 		if errors.Is(err, common.ErrNoRowsAffected) {
 			c.JSON(http.StatusNotFound, gin.H{"error": "no cancellable scheduled order of yours with this id"})
 		} else {

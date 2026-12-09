@@ -143,8 +143,7 @@ func TestValidate_ChargeOn_RedeemUntilMustNotPassIt(t *testing.T) {
 	assert.ErrorContains(t, Validate(f), "redeem_until must be before charge_on")
 }
 
-// Case 6: a 1-month coupon may charge late in a short month; its declined first
-// charge is retried at the coupon price past the month (repo).
+// Case 6: a 1-month coupon may charge late in a short month.
 func TestValidate_ChargeOn_LateInShortMonth(t *testing.T) {
 	chargeOn := time.Date(2027, 2, 20, 0, 0, 0, 0, time.UTC)
 	f := Fields{Type: TypePercent, DiscountPct: ptrF(50), BenefitMonths: ptrI(1),

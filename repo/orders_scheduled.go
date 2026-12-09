@@ -35,8 +35,7 @@ const helphaverSQL = `SELECT 1 FROM hh_grants g JOIN accounts a ON g.keycloak_id
 	WHERE a.id = s."AccountID" AND g.start_date <= now() AND g.end_date > now()`
 
 // courseRedemptionSQL matches the member's redemption of the coupon whose
-// charge day is order s's starting date and falls inside its coupon months:
-// pricing then applies it, retries included (firstChargeRetrySQL).
+// charge day is order s's starting date and falls inside its coupon months.
 const courseRedemptionSQL = `SELECT 1 FROM accounts a
 	JOIN coupon_redemptions r ON r.keycloak_id = a."UserKey" AND r.revoked_at IS NULL
 	JOIN coupons c ON c.id = r.coupon_id
@@ -171,26 +170,23 @@ func (o *OrdersDB) GetBlockedScheduledOrderIDs(ctx context.Context) ([]uint, err
 	return collectIDs(rows)
 }
 
-// CancelScheduledOrder withdraws a registration before its charge day: the
+// CancelScheduledOrder withdraws a registration, in its retry days too: the
 // order leaves scheduled and its card is switched off. The redemption stays,
-// so the member may register again. From the charge day on, when
-// charge-scheduled may be charging it, it cannot be cancelled, unless
-// retriesToo (a membership cancel) also stops the retries of a due order
-// without an unsettled charge. Only its member (userKey) or, with userKey "",
-// staff may cancel it.
-func (o *OrdersDB) CancelScheduledOrder(ctx context.Context, orderID int, userKey string, retriesToo bool) error {
+// so the member may register again. One with an unsettled charge cannot be
+// cancelled. Only its member (userKey) or, with userKey "", staff may cancel it.
+func (o *OrdersDB) CancelScheduledOrder(ctx context.Context, orderID int, userKey string) error {
 	var cancelled int
 	if err := o.pool.QueryRow(ctx,
 		`WITH cancelled AS (
 			UPDATE orders s SET "Status" = $2, updated_at = now() FROM accounts a
-			WHERE s.id = $1 AND s."Status" = $3 AND (s.starting_date > now() OR $5) AND a.id = s."AccountID"
+			WHERE s.id = $1 AND s."Status" = $3 AND a.id = s."AccountID"
 				AND ($4 = '' OR a."UserKey" = $4) AND NOT EXISTS (`+unsettledChargeSQL+`)
 			RETURNING s.card_details_id
 		), card_off AS (
 			UPDATE card_details d SET active = false FROM cancelled WHERE d.id = cancelled.card_details_id
 		)
 		SELECT COUNT(*) FROM cancelled`,
-		orderID, common.OrderStatusScheduledCancelled, common.OrderStatusScheduled, userKey, retriesToo).Scan(&cancelled); err != nil {
+		orderID, common.OrderStatusScheduledCancelled, common.OrderStatusScheduled, userKey).Scan(&cancelled); err != nil {
 		return fmt.Errorf("o.pool.QueryRow: %w", err)
 	}
 	if cancelled == 0 {

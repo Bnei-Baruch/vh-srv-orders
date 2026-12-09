@@ -268,7 +268,7 @@ func TestCancelScheduledOrder_WithdrawsOrderAndCard_MayRegisterAgain(t *testing.
 	cardID := activeCard(t, db, ctx, order.AccountID.Int)
 	require.NoError(t, db.PatchOrderByID(ctx, Order{CardDetailsId: null.IntFrom(cardID)}, order.ID))
 
-	require.NoError(t, db.CancelScheduledOrder(ctx, order.ID, "", false))
+	require.NoError(t, db.CancelScheduledOrder(ctx, order.ID, ""))
 
 	got, err := db.GetOrderByID(ctx, uint(order.ID))
 	require.NoError(t, err)
@@ -277,7 +277,7 @@ func TestCancelScheduledOrder_WithdrawsOrderAndCard_MayRegisterAgain(t *testing.
 	require.NoError(t, err)
 	assert.False(t, card.Active.Bool, "the saved card is switched off")
 
-	assert.ErrorIs(t, db.CancelScheduledOrder(ctx, order.ID, "", false), common.ErrNoRowsAffected, "only once")
+	assert.ErrorIs(t, db.CancelScheduledOrder(ctx, order.ID, ""), common.ErrNoRowsAffected, "only once")
 	again, err := db.CreateScheduledOrder(ctx, scheduledReq("kc-student"))
 	require.NoError(t, err, "the redemption stays, so a change of mind needs no support")
 	assert.NotEqual(t, order.ID, again.ID)
@@ -288,7 +288,7 @@ func TestCancelScheduledOrder_LeavesOtherOrdersAlone(t *testing.T) {
 	accountID := accountForKey(t, db, ctx, "kc-member")
 	paid := insertOrder(t, db, ctx, renewableOrder(accountID, common.OrderStatusPaid, time.Now()), "kc-member")
 
-	assert.ErrorIs(t, db.CancelScheduledOrder(ctx, paid, "", false), common.ErrNoRowsAffected)
+	assert.ErrorIs(t, db.CancelScheduledOrder(ctx, paid, ""), common.ErrNoRowsAffected)
 	got, err := db.GetOrderByID(ctx, uint(paid))
 	require.NoError(t, err)
 	assert.Equal(t, common.OrderStatusPaid, got.Status.String)
@@ -406,20 +406,25 @@ func TestCreateScheduledOrder_DueOrderStaysAsItIs(t *testing.T) {
 	assert.True(t, order.CardDetailsId.Valid, "its card stays")
 }
 
-func TestCancelScheduledOrder_NotFromTheChargeDay(t *testing.T) {
+// A cancel stops the retries of a declined first charge, but not a charge that may have gone through.
+func TestCancelScheduledOrder_InRetryDays(t *testing.T) {
 	db, ctx := newTestDB(t)
-	orderID := scheduledOrder(t, db, ctx, "kc-due", time.Now().Add(-time.Hour), true)
+	unsettled := scheduledOrder(t, db, ctx, "kc-unsettled", time.Now().Add(-time.Hour), true)
+	_, err := db.pool.Exec(ctx, `INSERT INTO payments ("OrderID", "PaymentStatus") VALUES ($1, $2)`,
+		unsettled, common.PaymentStatusPending)
+	require.NoError(t, err)
+	declined := scheduledOrder(t, db, ctx, "kc-declined", time.Now().Add(-time.Hour), true)
 
-	assert.ErrorIs(t, db.CancelScheduledOrder(ctx, orderID, "", false), common.ErrNoRowsAffected,
-		"charge-scheduled may be charging it, so a cancel cannot race the charge")
+	assert.ErrorIs(t, db.CancelScheduledOrder(ctx, unsettled, "kc-unsettled"), common.ErrNoRowsAffected)
+	assert.NoError(t, db.CancelScheduledOrder(ctx, declined, "kc-declined"))
 }
 
 func TestCancelScheduledOrder_OnlyByItsMember(t *testing.T) {
 	db, ctx := newTestDB(t)
 	orderID := scheduledOrder(t, db, ctx, "kc-student", nextMonthTenth(), true)
 
-	assert.ErrorIs(t, db.CancelScheduledOrder(ctx, orderID, "kc-other", false), common.ErrNoRowsAffected)
-	assert.NoError(t, db.CancelScheduledOrder(ctx, orderID, "kc-student", false))
+	assert.ErrorIs(t, db.CancelScheduledOrder(ctx, orderID, "kc-other"), common.ErrNoRowsAffected)
+	assert.NoError(t, db.CancelScheduledOrder(ctx, orderID, "kc-student"))
 }
 
 func TestCreateScheduledOrder_RepeatedSameDayKeepsTheCard(t *testing.T) {
@@ -527,7 +532,7 @@ func TestRedeemCoupon_ChargeOn_HelphaverRefused(t *testing.T) {
 }
 
 // The coupon-months cases: a coupon prices a payment made inside its calendar
-// months; only a pay-later order's declined first charge is retried past them.
+// months only, a pay-later order's retried first charge included.
 
 // manualOrder is a paid manual membership payment for quantity months.
 func manualOrder(accountID int, paymentDate time.Time, quantity int) Order {
@@ -585,26 +590,23 @@ func TestCouponMonths_FirstChargePaid_NoPriceAfterTheMonths(t *testing.T) {
 }
 
 // Cases 3b and 6: a 1-month coupon charged late in the month; its declined first
-// charge is retried at the coupon price after the month ends, for the retry days.
-func TestCouponMonths_DeclinedFirstCharge_RetriedAtCouponPricePastTheMonths(t *testing.T) {
+// charge is still retried after the month ends, at the full price as any late payment.
+func TestCouponMonths_DeclinedFirstCharge_RetriedAtFullPricePastTheMonths(t *testing.T) {
 	db, ctx := newTestDB(t)
 	retrying := scheduledOrder(t, db, ctx, "kc-retrying", time.Now().AddDate(0, 0, -3), true)
 	endMonths(t, db, ctx, "kc-retrying")
-	expired := scheduledOrder(t, db, ctx, "kc-expired", time.Now().AddDate(0, 0, -common.ScheduledRetryDays-1), true)
-	endMonths(t, db, ctx, "kc-expired")
 
-	assert.True(t, couponPriced(t, db, ctx, "kc-retrying"), "within the retry days")
-	assert.False(t, couponPriced(t, db, ctx, "kc-expired"), "after the retry days")
+	assert.False(t, couponPriced(t, db, ctx, "kc-retrying"))
 	closed, err := db.CloseStaleScheduledOrders(ctx)
 	require.NoError(t, err)
-	assert.Equal(t, []uint{uint(expired)}, closed)
+	assert.Empty(t, closed)
 	due, err := db.GetScheduledOrderIDsDue(ctx)
 	require.NoError(t, err)
 	assert.Equal(t, []uint{uint(retrying)}, due)
 }
 
-// The retries keep the coupon price only for a charge day inside the coupon months.
-func TestCouponMonths_ChargeDayAfterTheMonths_NoRetryPrice(t *testing.T) {
+// A charge day after the coupon months never had the coupon price: the order is closed.
+func TestCouponMonths_ChargeDayAfterTheMonths_Closed(t *testing.T) {
 	db, ctx := newTestDB(t)
 	orderID := scheduledOrder(t, db, ctx, "kc-student", time.Now().AddDate(0, 0, -3), true)
 	_, err := db.pool.Exec(ctx, `UPDATE coupon_redemptions SET benefit_start = now() - interval '1 month',

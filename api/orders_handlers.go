@@ -414,8 +414,8 @@ func (o *OrdersAPI) handleCreateOffline(c *gin.Context) {
 }
 
 // refuseCoursePatch answers and reports true when the PATCH touches a course registration: one is made only by
-// registering and changes only through cancel-scheduled, which guards the charge day and switches the card off.
-// Setting it cancelled (vh-srv-profile's membership cancel) withdraws it, its retries too, as cancel-scheduled would.
+// registering and changes only through cancel-scheduled, which guards an unsettled charge and switches the card off.
+// Setting it cancelled (vh-srv-profile's membership cancel) withdraws it as cancel-scheduled would.
 func (o *OrdersAPI) refuseCoursePatch(c *gin.Context, id int, req repo.Order) bool {
 	status, err := o.repo.GetOrderStatus(c.Request.Context(), uint(id))
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -433,7 +433,7 @@ func (o *OrdersAPI) refuseCoursePatch(c *gin.Context, id int, req repo.Order) bo
 	if isCourse(status) && req.Status.String == common.OrderStatusCancelled {
 		var err error
 		if status.String == common.OrderStatusScheduled {
-			err = o.repo.CancelScheduledOrder(c.Request.Context(), id, "", true)
+			err = o.repo.CancelScheduledOrder(c.Request.Context(), id, "")
 		}
 		switch {
 		case errors.Is(err, common.ErrNoRowsAffected):

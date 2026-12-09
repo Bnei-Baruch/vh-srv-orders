@@ -188,14 +188,6 @@ func (o *OrdersDB) GetMyCoupons(ctx context.Context, keycloakID string) ([]MyCou
 	return mine, rows.Err()
 }
 
-// firstChargeRetrySQL matches redemption r whose first charge, due inside its
-// coupon months, is still being retried: those retries keep the coupon price
-// past the months, for common.ScheduledRetryDays ($2).
-const firstChargeRetrySQL = `SELECT 1 FROM orders s JOIN accounts a ON a.id = s."AccountID"
-	WHERE a."UserKey" = r.keycloak_id AND s."Status" = '` + common.OrderStatusScheduled + `'
-	AND s.deleted_at IS NULL AND s.starting_date = c.charge_on AND c.charge_on < r.benefit_end
-	AND now() < c.charge_on + make_interval(days => $2)`
-
 // GetActiveCouponRedemptions feeds the pricing evaluation: non-revoked redemptions
 // currently inside their benefit window on an enabled coupon.
 func (o *OrdersDB) GetActiveCouponRedemptions(ctx context.Context, keycloakID string) ([]ActiveCouponRedemption, error) {
@@ -203,8 +195,8 @@ func (o *OrdersDB) GetActiveCouponRedemptions(ctx context.Context, keycloakID st
 		`SELECT r.id, c.id, c.code, c.type, c.properties, r.benefit_end
 		 FROM coupon_redemptions r JOIN coupons c ON c.id = r.coupon_id
 		 WHERE r.keycloak_id = $1 AND r.revoked_at IS NULL AND c.enabled
-			AND r.benefit_start <= now() AND (now() < r.benefit_end OR EXISTS (`+firstChargeRetrySQL+`))`,
-		keycloakID, common.ScheduledRetryDays)
+			AND r.benefit_start <= now() AND now() < r.benefit_end`,
+		keycloakID)
 	if err != nil {
 		return nil, fmt.Errorf("o.pool.Query: %w", err)
 	}

@@ -174,25 +174,43 @@ func (o *OrdersDB) GetBlockedScheduledOrderIDs(ctx context.Context) ([]uint, err
 
 // CancelScheduledOrder withdraws a registration, in its retry days too: the
 // order leaves scheduled and its card is switched off. The redemption stays,
-// so the member may register again. One with an unsettled charge cannot be
-// cancelled. Only its member (userKey) or, with userKey "", staff may cancel it.
+// so the member may register again before the charge day. One with an
+// unsettled charge is refused (common.ErrScheduledUnsettled). Only its member
+// (userKey) or, with userKey "", staff may cancel it.
 func (o *OrdersDB) CancelScheduledOrder(ctx context.Context, orderID int, userKey string) error {
-	var cancelled int
-	if err := o.pool.QueryRow(ctx,
-		`WITH cancelled AS (
-			UPDATE orders s SET "Status" = $2, updated_at = now() FROM accounts a
-			WHERE s.id = $1 AND s."Status" = $3 AND a.id = s."AccountID"
-				AND ($4 = '' OR a."UserKey" = $4) AND NOT EXISTS (`+unsettledChargeSQL+`)
+	tx, err := o.pool.Begin(ctx)
+	if err != nil {
+		return fmt.Errorf("o.pool.Begin: %w", err)
+	}
+	defer tx.Rollback(ctx)
+	// Waits out a payment being created for the order (CreateRenewalPayment), so the next statement sees it.
+	if _, err := tx.Exec(ctx, `SELECT 1 FROM orders WHERE id = $1 FOR UPDATE`, orderID); err != nil {
+		return fmt.Errorf("tx.Exec [lock]: %w", err)
+	}
+	var found int
+	var unsettled bool
+	if err := tx.QueryRow(ctx,
+		`WITH target AS (
+			SELECT s.id, EXISTS (`+unsettledChargeSQL+`) AS unsettled FROM orders s JOIN accounts a ON a.id = s."AccountID"
+			WHERE s.id = $1 AND s."Status" = $3 AND ($4 = '' OR a."UserKey" = $4)
+		), cancelled AS (
+			UPDATE orders s SET "Status" = $2, updated_at = now() FROM target t WHERE s.id = t.id AND NOT t.unsettled
 			RETURNING s.card_details_id
 		), card_off AS (
 			UPDATE card_details d SET active = false FROM cancelled WHERE d.id = cancelled.card_details_id
 		)
-		SELECT COUNT(*) FROM cancelled`,
-		orderID, common.OrderStatusScheduledCancelled, common.OrderStatusScheduled, userKey).Scan(&cancelled); err != nil {
-		return fmt.Errorf("o.pool.QueryRow: %w", err)
+		SELECT COUNT(*), COALESCE(bool_or(unsettled), false) FROM target`,
+		orderID, common.OrderStatusScheduledCancelled, common.OrderStatusScheduled, userKey).Scan(&found, &unsettled); err != nil {
+		return fmt.Errorf("tx.QueryRow: %w", err)
 	}
-	if cancelled == 0 {
+	switch {
+	case unsettled:
+		return common.ErrScheduledUnsettled
+	case found == 0:
 		return common.ErrNoRowsAffected
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return fmt.Errorf("tx.Commit: %w", err)
 	}
 	o.emitEvent(ctx, events.TypeUpdateOrder, map[string]interface{}{"order_id": orderID})
 	return nil

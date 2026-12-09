@@ -52,6 +52,7 @@ var (
 	ErrCouponActiveMember    = fmt.Errorf("this coupon is for new members; you already have a membership")
 	ErrCouponHelphaver       = fmt.Errorf("this coupon is not available with a helphaver membership")
 	ErrNoScheduledCoupon     = fmt.Errorf("no pay-at-course-end coupon to register with")
+	ErrScheduledUnsettled    = fmt.Errorf("the course registration is being charged; retry later")
 )
 
 // Stable machine-readable codes for coupon redemption errors.

@@ -85,10 +85,11 @@ func (o *OrdersDB) CreateRenewalPayment(ctx context.Context, data *RenewalData, 
 	}
 
 	createString, numString, createQueryArgs := preparePaymentCreateQuery(p)
-	// A cancel landing after the run loaded the order stops the charge here.
+	// A cancel landing after the run loaded the order stops the charge here; the
+	// row lock serializes it with one in flight (CancelScheduledOrder).
 	n := len(createQueryArgs)
 	err := o.pool.QueryRow(ctx, fmt.Sprintf(`INSERT INTO payments (%s) SELECT %s WHERE EXISTS (SELECT 1 FROM orders
-		WHERE id = $%d AND "Status" NOT IN ($%d, $%d)) RETURNING id`, createString, numString, n+1, n+2, n+3),
+		WHERE id = $%d AND "Status" NOT IN ($%d, $%d) FOR UPDATE) RETURNING id`, createString, numString, n+1, n+2, n+3),
 		append(createQueryArgs, data.Order.ID, common.OrderStatusCancelled, common.OrderStatusScheduledCancelled)...).Scan(&p.ID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, fmt.Errorf("%w: order %d was cancelled", common.ErrPrePayment, data.Order.ID)

@@ -415,7 +415,8 @@ func TestCancelScheduledOrder_InRetryDays(t *testing.T) {
 	require.NoError(t, err)
 	declined := scheduledOrder(t, db, ctx, "kc-declined", time.Now().Add(-time.Hour), true)
 
-	assert.ErrorIs(t, db.CancelScheduledOrder(ctx, unsettled, "kc-unsettled"), common.ErrNoRowsAffected)
+	assert.ErrorIs(t, db.CancelScheduledOrder(ctx, unsettled, "kc-unsettled"), common.ErrScheduledUnsettled)
+	assert.ErrorIs(t, db.CancelScheduledOrder(ctx, unsettled, "kc-other"), common.ErrNoRowsAffected, "not told to others")
 	assert.NoError(t, db.CancelScheduledOrder(ctx, declined, "kc-declined"))
 }
 
@@ -557,8 +558,8 @@ func couponPriced(t *testing.T, db *OrdersDB, ctx context.Context, kc string) bo
 	return len(got) == 1
 }
 
-// Cases 1, 2a, 2b: a payment inside the months gets the coupon price, a later
-// one (a late manual payment too) the full price.
+// Cases 1, 2a, 2b (and 3a, 5: pricing looks only at the months): a payment
+// inside the months gets the coupon price, a later one (a late manual one too) the full price.
 func TestCouponMonths_PricedInsideTheMonthsOnly(t *testing.T) {
 	db, ctx := newTestDB(t)
 	mustCreate(t, db, ctx, percentCoupon("PLAIN-AAAAA", 3, 10))
@@ -578,19 +579,6 @@ func TestCouponMonths_PricedInsideTheMonthsOnly(t *testing.T) {
 	}
 }
 
-// Case 3a: once the first charge succeeded, a payment after the months is at full price.
-func TestCouponMonths_FirstChargePaid_NoPriceAfterTheMonths(t *testing.T) {
-	db, ctx := newTestDB(t)
-	orderID := scheduledOrder(t, db, ctx, "kc-student", time.Now().AddDate(0, 0, -3), true)
-	endMonths(t, db, ctx, "kc-student")
-	_, err := db.pool.Exec(ctx, `UPDATE orders SET "Status" = $1 WHERE id = $2`, common.OrderStatusPaid, orderID)
-	require.NoError(t, err)
-
-	assert.False(t, couponPriced(t, db, ctx, "kc-student"))
-}
-
-// Cases 3b and 6: a 1-month coupon charged late in the month; once the month ends
-// its declined first charge is not retried, as that would charge the full price.
 func TestCouponMonths_DeclinedFirstCharge_ClosedWhenTheMonthsEnd(t *testing.T) {
 	db, ctx := newTestDB(t)
 	orderID := scheduledOrder(t, db, ctx, "kc-student", time.Now().AddDate(0, 0, -3), true)
@@ -622,28 +610,6 @@ func TestCouponMonths_DeclinedFirstCharge_RetriedInsideTheMonths(t *testing.T) {
 	assert.Equal(t, []uint{uint(orderID)}, due)
 }
 
-// Case 5 (and a manual member, case 7's other half): a member who already pays
-// gets the pay-later coupon on their own payments inside the months, with no
-// retry days past them, since no first charge of theirs is retried.
-func TestCouponMonths_PayingMemberWithPayLaterCoupon_NoPricePastTheMonths(t *testing.T) {
-	db, ctx := newTestDB(t)
-	automatic := accountForKey(t, db, ctx, "kc-automatic")
-	insertOrder(t, db, ctx, renewableOrder(automatic, common.OrderStatusPaid, time.Now()), "kc-automatic")
-	manual := accountForKey(t, db, ctx, "kc-manual")
-	insertOrder(t, db, ctx, manualOrder(manual, time.Now(), 1), "kc-manual")
-
-	for _, kc := range []string{"kc-automatic", "kc-manual"} {
-		t.Run(kc, func(t *testing.T) {
-			courseRedemption(t, db, ctx, kc, time.Now().AddDate(0, 0, -3))
-			assert.True(t, couponPriced(t, db, ctx, kc), "inside the months")
-			endMonths(t, db, ctx, kc)
-			assert.False(t, couponPriced(t, db, ctx, kc), "after the months, though within the retry days")
-		})
-	}
-}
-
-// Case 7: a manual member whose paid months have not ended already pays; one
-// whose months ended signs up like anyone else.
 func TestCreateScheduledOrder_ManualMember(t *testing.T) {
 	db, ctx := newTestDB(t)
 	mustCreate(t, db, ctx, chargeOnCoupon("COURSE-MANUAL"))

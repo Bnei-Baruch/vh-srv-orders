@@ -161,7 +161,7 @@ func (s *BillingService) ChargeScheduled(ctx context.Context, maxWorkers int) (i
 		return 0, fmt.Errorf("GetScheduledOrderIDsDue: %w", err)
 	}
 	count, pricingErrors, err := s.chargeOrders(ctx, orderIDs, maxWorkers)
-	if pricingErrors > 0 { // no billing re-run retries these: they are closed after the retry days
+	if pricingErrors > 0 { // no billing re-run retries these: they are closed after the retry days or when the coupon months end
 		perr := fmt.Errorf("%d due scheduled orders failed pricing or card loading (flag %s)", pricingErrors, common.OrderFlagPricingError)
 		utils.LogFor(ctx).Error("Scheduled orders not priced", slog.Any("err", perr))
 		utils.SentryFor(ctx).CaptureException(perr)

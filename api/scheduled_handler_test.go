@@ -178,6 +178,7 @@ func TestScheduled_PatchCancelled_UnsettledCharge_Conflict(t *testing.T) {
 
 	do(t, a, "PATCH", "/v2/order/"+strconv.Itoa(orderID), map[string]string{"Status": common.OrderStatusCancelled},
 		http.StatusConflict, DoOptions{isRoot: true})
+	POST(t, a, "/v2/order/"+strconv.Itoa(orderID)+"/cancel-scheduled", nil, http.StatusConflict)
 }
 
 func TestScheduled_PatchIntoScheduled_Refused(t *testing.T) {

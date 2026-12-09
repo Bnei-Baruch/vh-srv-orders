@@ -436,8 +436,8 @@ func (o *OrdersAPI) refuseCoursePatch(c *gin.Context, id int, req repo.Order) bo
 			err = o.repo.CancelScheduledOrder(c.Request.Context(), id, "")
 		}
 		switch {
-		case errors.Is(err, common.ErrNoRowsAffected):
-			c.JSON(http.StatusConflict, gin.H{"error": "the course registration is being charged; retry later"})
+		case errors.Is(err, common.ErrScheduledUnsettled), errors.Is(err, common.ErrNoRowsAffected): // the latter: charged or closed meanwhile
+			c.JSON(http.StatusConflict, gin.H{"error": common.ErrScheduledUnsettled.Error()})
 		case err != nil:
 			c.Status(http.StatusInternalServerError)
 			_ = c.Error(fmt.Errorf("repo.CancelScheduledOrder: %w", err))

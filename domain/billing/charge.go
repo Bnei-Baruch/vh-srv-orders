@@ -134,6 +134,12 @@ func (s *BillingService) preResolve(ctx context.Context, orderIDs []uint, maxWor
 				}
 
 				price, err := s.resolver.Resolve(ctx, data.Account)
+				// A pay-later order is only ever charged its coupon price: a coupon that
+				// ended since the close step (a run across the 1st) leaves it to be closed.
+				if err == nil && data.Order.Status.String == common.OrderStatusScheduled &&
+					(price.V2Evaluation == nil || !price.V2Evaluation.HasCouponRedemption()) {
+					err = errors.New("pay-at-course-end order without its coupon")
+				}
 				if err != nil {
 					log.Error("Failed to resolve pricing",
 						slog.Uint64("order_id", uint64(orderID)),

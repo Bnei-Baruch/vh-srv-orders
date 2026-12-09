@@ -24,6 +24,17 @@ type couponAuditProps struct {
 	SkipReason   string    `json:"skip_reason,omitempty"`
 }
 
+// HasCouponRedemption reports whether an active redemption was evaluated, applied
+// or beaten by a cheaper discount: only those rows carry audit properties.
+func (e *V2PricingEvaluation) HasCouponRedemption() bool {
+	for _, d := range e.Discounts {
+		if d.Type == DiscountTypeCoupon && len(d.Properties) > 0 {
+			return true
+		}
+	}
+	return false
+}
+
 // applyCouponDiscounts evaluates every active redemption as an independent
 // best-price candidate (no stacking). fixed_price candidates are skipped when
 // their currency no longer matches the member's pricing currency (decision #8).

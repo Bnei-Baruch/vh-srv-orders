@@ -209,6 +209,27 @@ func TestCreateRenewalPayment_CreatesPaymentWithResolvedPrice(t *testing.T) {
 	assert.Contains(t, payment.Ordkey.String, "ord-")
 }
 
+// A cancel (membership, or a course registration withdrawn) landing after the run loaded the order stops the charge.
+func TestCreateRenewalPayment_CancelledMeanwhile_NoPayment(t *testing.T) {
+	for _, status := range []string{common.OrderStatusCancelled, common.OrderStatusScheduledCancelled} {
+		t.Run(status, func(t *testing.T) {
+			db, ctx := newTestDB(t)
+			_, orderID, _ := setupRenewalTestData(t, db, ctx)
+			data, err := db.LoadRenewalData(ctx, uint(orderID))
+			require.NoError(t, err)
+			_, err = db.pool.Exec(ctx, `UPDATE orders SET "Status" = $1 WHERE id = $2`, status, orderID)
+			require.NoError(t, err)
+
+			_, err = db.CreateRenewalPayment(ctx, data, 90, common.CurrencyNIS, "v2", null.JSON{}, "t")
+			assert.ErrorIs(t, err, common.ErrPrePayment)
+			var payments int
+			require.NoError(t, db.pool.QueryRow(ctx, `SELECT COUNT(*) FROM payments WHERE "OrderID" = $1 AND "PaymentStatus" = $2`,
+				orderID, common.PaymentStatusPending).Scan(&payments))
+			assert.Zero(t, payments)
+		})
+	}
+}
+
 func TestCreateRenewalPayment_CopiesTokenFromPrevPayment(t *testing.T) {
 	db, ctx := newTestDB(t)
 	_, orderID, _ := setupRenewalTestData(t, db, ctx)

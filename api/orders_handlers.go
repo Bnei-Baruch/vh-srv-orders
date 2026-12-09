@@ -431,17 +431,19 @@ func (o *OrdersAPI) refuseCoursePatch(c *gin.Context, id int, req repo.Order) bo
 		return s.String == common.OrderStatusScheduled || s.String == common.OrderStatusScheduledCancelled
 	}
 	if isCourse(status) && req.Status.String == common.OrderStatusCancelled {
+		var err error
 		if status.String == common.OrderStatusScheduled {
-			if err := o.repo.CancelScheduledOrder(c.Request.Context(), id, "", true); errors.Is(err, common.ErrNoRowsAffected) {
-				c.JSON(http.StatusConflict, gin.H{"error": "the course registration is being charged; retry later"})
-				return true
-			} else if err != nil {
-				c.Status(http.StatusInternalServerError)
-				_ = c.Error(fmt.Errorf("repo.CancelScheduledOrder: %w", err))
-				return true
-			}
+			err = o.repo.CancelScheduledOrder(c.Request.Context(), id, "", true)
 		}
-		c.JSON(http.StatusOK, gin.H{"message": "Updated!", "success": true})
+		switch {
+		case errors.Is(err, common.ErrNoRowsAffected):
+			c.JSON(http.StatusConflict, gin.H{"error": "the course registration is being charged; retry later"})
+		case err != nil:
+			c.Status(http.StatusInternalServerError)
+			_ = c.Error(fmt.Errorf("repo.CancelScheduledOrder: %w", err))
+		default:
+			c.JSON(http.StatusOK, gin.H{"message": "Updated!", "success": true})
+		}
 		return true
 	}
 	if isCourse(status) || isCourse(req.Status) {

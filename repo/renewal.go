@@ -85,13 +85,20 @@ func (o *OrdersDB) CreateRenewalPayment(ctx context.Context, data *RenewalData, 
 	}
 
 	createString, numString, createQueryArgs := preparePaymentCreateQuery(p)
-	if err := o.pool.QueryRow(ctx, fmt.Sprintf(`INSERT INTO payments (%s) VALUES (%s) RETURNING id`, createString, numString),
-		createQueryArgs...).Scan(&p.ID); err != nil {
+	// A cancel landing after the run loaded the order stops the charge here.
+	n := len(createQueryArgs)
+	err := o.pool.QueryRow(ctx, fmt.Sprintf(`INSERT INTO payments (%s) SELECT %s WHERE EXISTS (SELECT 1 FROM orders
+		WHERE id = $%d AND "Status" NOT IN ($%d, $%d)) RETURNING id`, createString, numString, n+1, n+2, n+3),
+		append(createQueryArgs, data.Order.ID, common.OrderStatusCancelled, common.OrderStatusScheduledCancelled)...).Scan(&p.ID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, fmt.Errorf("%w: order %d was cancelled", common.ErrPrePayment, data.Order.ID)
+	}
+	if err != nil {
 		return nil, fmt.Errorf("o.pool.QueryRow.Scan [insert payment]: %w", err)
 	}
 
 	createPelecardString, numPelecardString, createPelecardQueryArgs := preparePelecardPaymentCreateQuery(p, p.ID)
-	_, err := o.pool.Exec(ctx, fmt.Sprintf(`INSERT INTO payments_pelecard (%s) VALUES (%s)`, createPelecardString, numPelecardString),
+	_, err = o.pool.Exec(ctx, fmt.Sprintf(`INSERT INTO payments_pelecard (%s) VALUES (%s)`, createPelecardString, numPelecardString),
 		createPelecardQueryArgs...)
 	if err != nil {
 		return nil, fmt.Errorf("o.pool.Exec [insert pelecard]: %w", err)

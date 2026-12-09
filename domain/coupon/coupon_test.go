@@ -140,7 +140,7 @@ func TestValidate_ChargeOn_RedeemUntilMustNotPassIt(t *testing.T) {
 	require.NoError(t, Validate(f), "redeeming up to the charge moment is allowed")
 
 	f.RedeemUntil = chargeOn.Add(time.Second)
-	assert.ErrorContains(t, Validate(f), "redeem_until must not be after charge_on")
+	assert.ErrorContains(t, Validate(f), "redeem_until must be before charge_on")
 }
 
 // Case 6: a 1-month coupon may charge late in a short month; its declined first

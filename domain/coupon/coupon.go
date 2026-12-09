@@ -82,7 +82,7 @@ func Validate(f Fields) error {
 			return fmt.Errorf("charge_on requires benefit_months")
 		}
 		if f.RedeemUntil.After(*f.ChargeOn) {
-			return fmt.Errorf("redeem_until must not be after charge_on")
+			return fmt.Errorf("redeem_until must be before charge_on")
 		}
 	}
 	return nil

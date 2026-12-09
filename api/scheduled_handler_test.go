@@ -254,7 +254,7 @@ func TestCoupon_ChargeOn_RedeemUntilAfterIt_Rejected(t *testing.T) {
 	req.RedeemUntil = courseEnd().Format("2006-01-02") // inclusive: redeemable on the charge day itself
 
 	got := POST_ROOT(t, a, "/v2/coupon/", req, http.StatusBadRequest)
-	assert.Contains(t, got["error"], "redeem_until must not be after charge_on")
+	assert.Contains(t, got["error"], "redeem_until must be before charge_on")
 }
 
 func TestCoupon_ChargeOn_Started_Rejected(t *testing.T) {

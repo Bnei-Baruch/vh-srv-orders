@@ -192,7 +192,7 @@ func (o *OrdersDB) GetMyCoupons(ctx context.Context, keycloakID string) ([]MyCou
 // currently inside their benefit window on an enabled coupon.
 func (o *OrdersDB) GetActiveCouponRedemptions(ctx context.Context, keycloakID string) ([]ActiveCouponRedemption, error) {
 	rows, err := o.pool.Query(ctx,
-		`SELECT r.id, c.id, c.code, c.type, c.properties, r.benefit_end
+		`SELECT r.id, c.id, c.code, c.type, c.properties, r.benefit_end, c.charge_on
 		 FROM coupon_redemptions r JOIN coupons c ON c.id = r.coupon_id
 		 WHERE r.keycloak_id = $1 AND r.revoked_at IS NULL AND c.enabled
 			AND r.benefit_start <= now() AND now() < r.benefit_end`,
@@ -205,7 +205,7 @@ func (o *OrdersDB) GetActiveCouponRedemptions(ctx context.Context, keycloakID st
 	active := []ActiveCouponRedemption{}
 	for rows.Next() {
 		var a ActiveCouponRedemption
-		if err := rows.Scan(&a.RedemptionID, &a.CouponID, &a.Code, &a.Type, &a.Properties, &a.BenefitEnd); err != nil {
+		if err := rows.Scan(&a.RedemptionID, &a.CouponID, &a.Code, &a.Type, &a.Properties, &a.BenefitEnd, &a.ChargeOn); err != nil {
 			return nil, fmt.Errorf("rows.Scan: %w", err)
 		}
 		active = append(active, a)

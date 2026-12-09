@@ -677,6 +677,7 @@ type ActiveCouponRedemption struct {
 	Type         string
 	Properties   null.JSON
 	BenefitEnd   time.Time
+	ChargeOn     null.Time // set on a pay-at-course-end coupon
 }
 
 type OperationReq struct {

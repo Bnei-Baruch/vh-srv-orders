@@ -488,22 +488,28 @@ func TestChargeScheduled_ReportsBlockedQueryError(t *testing.T) {
 // chargeScheduledReports runs ChargeScheduled with GetBlockedScheduledOrderIDs
 // returning (blocked, blockedErr) and returns the messages sent to Sentry.
 func chargeScheduledReports(t *testing.T, blocked []uint, blockedErr error) []string {
-	var sent []string
-	client, err := sentry.NewClient(sentry.ClientOptions{BeforeSend: func(event *sentry.Event, _ *sentry.EventHint) *sentry.Event {
-		sent = append(sent, event.Exception[len(event.Exception)-1].Value) // outermost
-		return nil
-	}})
-	require.NoError(t, err)
-	ctx := sentry.SetHubOnContext(context.Background(), sentry.NewHub(client, sentry.NewScope()))
+	ctx, sent := sentryCapture(t)
 	mockRepo := mocks.NewMockOrdersRepository(t)
 	service := NewBillingService(mockRepo, pelecardmock.NewMockPelecardAPI(t), nil, nil, nil)
 	mockRepo.EXPECT().GetBlockedScheduledOrderIDs(ctx).Return(blocked, blockedErr)
 	mockRepo.EXPECT().CloseStaleScheduledOrders(ctx).Return(nil, nil)
 	mockRepo.EXPECT().GetScheduledOrderIDsDue(ctx).Return([]uint{}, nil)
 
-	_, err = service.ChargeScheduled(ctx, 1)
+	_, err := service.ChargeScheduled(ctx, 1)
 	require.NoError(t, err, "the run goes on")
-	return sent
+	return *sent
+}
+
+// sentryCapture returns a context whose Sentry hub records the outermost
+// message of each exception sent, instead of sending it.
+func sentryCapture(t *testing.T) (context.Context, *[]string) {
+	sent := &[]string{}
+	client, err := sentry.NewClient(sentry.ClientOptions{BeforeSend: func(event *sentry.Event, _ *sentry.EventHint) *sentry.Event {
+		*sent = append(*sent, event.Exception[len(event.Exception)-1].Value)
+		return nil
+	}})
+	require.NoError(t, err)
+	return sentry.SetHubOnContext(context.Background(), sentry.NewHub(client, sentry.NewScope())), sent
 }
 
 func TestChargeScheduled_GetOrdersError(t *testing.T) {
@@ -520,8 +526,9 @@ func TestChargeScheduled_GetOrdersError(t *testing.T) {
 	require.ErrorContains(t, err, "GetScheduledOrderIDsDue")
 }
 
+// No billing re-run retries it, so the unpriced order is reported to Sentry.
 func TestChargeScheduled_PricingFailureFlaggedNotCharged(t *testing.T) {
-	ctx := context.Background()
+	ctx, sent := sentryCapture(t)
 	mockRepo := mocks.NewMockOrdersRepository(t)
 	service := NewBillingService(mockRepo, pelecardmock.NewMockPelecardAPI(t), nil, nil, nil)
 
@@ -535,6 +542,7 @@ func TestChargeScheduled_PricingFailureFlaggedNotCharged(t *testing.T) {
 	count, err := service.ChargeScheduled(ctx, 1)
 	require.NoError(t, err)
 	assert.Equal(t, 0, count)
+	assert.Equal(t, []string{"1 due scheduled orders failed pricing or card loading (flag pricing_error)"}, *sent)
 }
 
 func TestChargeScheduled_CloseStaleError(t *testing.T) {

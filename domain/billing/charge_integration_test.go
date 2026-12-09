@@ -606,14 +606,21 @@ func TestChargeScheduledIntegration_DeclinedStaysScheduledWithoutAccess(t *testi
 	assert.Equal(t, "CARD-TOKEN", data.Card.Token.String)
 }
 
-// A coupon that ended after the close step (a run across the 1st) is not
-// replaced by the full price: the order is left for the next run to close.
+// A course coupon that ended after the close step (a run across the 1st) is not
+// replaced by the full price, nor by another coupon the member holds: the order
+// is left for the next run to close.
 func TestChargeScheduledIntegration_CouponEndedMeanwhile_NotCharged(t *testing.T) {
 	db, pool, ctx := newIntegrationDB(t)
 	orderID := setupScheduledOrder(t, db, pool, ctx, time.Now().Add(-time.Hour), 50)
 	_, err := pool.Exec(ctx, `UPDATE coupon_redemptions SET benefit_end = now() - interval '1 second'
 		WHERE keycloak_id = (SELECT "UserKey" FROM accounts a JOIN orders o ON o."AccountID" = a.id WHERE o.id = $1)`, orderID)
 	require.NoError(t, err)
+	_, err = pool.Exec(ctx, `WITH c AS (INSERT INTO coupons (code, type, properties, redeem_until, benefit_months, max_redemptions)
+			VALUES ('PLAIN-ZZZZZ', 'percent', '{"discount_pct": 10}', now() + interval '1 day', 1, 10) RETURNING id)
+		INSERT INTO coupon_redemptions (coupon_id, keycloak_id, benefit_start, benefit_end)
+		SELECT c.id, a."UserKey", now() - interval '1 day', now() + interval '1 month'
+		FROM c, accounts a JOIN orders o ON o."AccountID" = a.id WHERE o.id = $1`, orderID)
+	require.NoError(t, err, "a live plain coupon")
 	executor := &recordingExecutor{status: "success"}
 
 	count, pricingErrors, err := scheduledService(t, db, executor).chargeOrders(ctx, []uint{orderID}, 1)

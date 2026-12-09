@@ -137,7 +137,7 @@ func (s *BillingService) preResolve(ctx context.Context, orderIDs []uint, maxWor
 				// A pay-later order is only ever charged its coupon price: a coupon that
 				// ended since the close step (a run across the 1st) leaves it to be closed.
 				if err == nil && data.Order.Status.String == common.OrderStatusScheduled &&
-					(price.V2Evaluation == nil || !price.V2Evaluation.HasCouponRedemption()) {
+					(price.V2Evaluation == nil || !price.V2Evaluation.HasCourseCoupon(data.Order.StartingDate.Time)) {
 					err = errors.New("pay-at-course-end order without its coupon")
 				}
 				if err != nil {

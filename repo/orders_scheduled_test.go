@@ -2,6 +2,7 @@ package repo
 
 import (
 	"context"
+	"strings"
 	"testing"
 	"time"
 
@@ -647,6 +648,27 @@ func TestCloseStaleScheduledOrders_ManualMemberStillCovered(t *testing.T) {
 	closed, err := db.CloseStaleScheduledOrders(ctx)
 	require.NoError(t, err)
 	assert.Equal(t, []uint{uint(orderID)}, closed)
+}
+
+// Like profile, a manual payment on another account with the member's email counts.
+func TestScheduledOrders_ManualMemberOnAnotherAccountOfTheEmail(t *testing.T) {
+	db, ctx := newTestDB(t)
+	mustCreate(t, db, ctx, chargeOnCoupon("COURSE-EMAIL"))
+	due := scheduledOrder(t, db, ctx, "kc-due", time.Now().Add(-time.Hour), true)
+	for _, kc := range []string{"kc-due", "kc-new"} {
+		other, err := db.CreateAccount(ctx, Account{Email: null.StringFrom(strings.ToUpper(kc) + "@EXAMPLE.COM")})
+		require.NoError(t, err)
+		insertOrder(t, db, ctx, manualOrder(other, time.Now().AddDate(0, 0, -10), 1), "")
+	}
+	accountForKey(t, db, ctx, "kc-new")
+	_, err := db.RedeemCoupon(ctx, "kc-new", "COURSE-EMAIL", "IL")
+	require.NoError(t, err)
+
+	_, err = db.CreateScheduledOrder(ctx, scheduledReq("kc-new"))
+	assert.ErrorIs(t, err, common.ErrCouponActiveMember)
+	closed, err := db.CloseStaleScheduledOrders(ctx)
+	require.NoError(t, err)
+	assert.Equal(t, []uint{uint(due)}, closed)
 }
 
 // A member who became a helphaver after registering keeps the grant: the order

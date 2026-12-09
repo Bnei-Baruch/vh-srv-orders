@@ -17,13 +17,21 @@ import (
 // memberOrderSQL matches a membership order m of a member who already pays: a
 // recurring one the monthly run still collects (paid, or declined only lately:
 // a long-declining one is a former member), or a paid manual one whose months
-// have not ended (vh-srv-profile sets its starting_date); callers add which account.
+// have not ended (vh-srv-profile sets its starting_date). Like profile, it looks
+// at every account with the member's email; see memberOfAccountSQL.
 const memberOrderSQL = `SELECT 1 FROM orders m WHERE m."ProductType" = '` + common.ProductTypeGlobalMembership +
 	`' AND m.deleted_at IS NULL AND ((m."Type" = '` + common.OrderTypeRecurring +
 	`' AND (m."Status" = '` + common.OrderStatusPaid + `' OR (m."Status" = '` + common.OrderStatusNoSuccess +
 	`' AND m."PaymentDate" > now() - interval '2 months'))) OR (m."Type" = '` + common.OrderTypeRegular +
 	`' AND m."Status" = '` + common.OrderStatusPaid +
 	`' AND COALESCE(m.starting_date, m."PaymentDate") + make_interval(months => GREATEST(m.quantity, 1)) > now()))`
+
+// memberOfAccountSQL matches memberOrderSQL for the member of account acc (an
+// SQL expression): on any account sharing its email, as profile evaluates membership.
+func memberOfAccountSQL(acc string) string {
+	return memberOrderSQL + ` AND m."AccountID" IN (SELECT b.id FROM accounts b JOIN accounts x ON x.id = ` + acc +
+		` AND (b.id = x.id OR LOWER(b."Email") = LOWER(NULLIF(x."Email", ''))))`
+}
 
 // unsettledChargeSQL matches a pending payment of order s: its card may have
 // been charged (charge_success_db_fail), so it waits for billing reconcile.
@@ -63,8 +71,8 @@ func (o *OrdersDB) CreateScheduledOrder(ctx context.Context, req RequestOrder) (
 
 	// A member the monthly run already charges gets the coupon on that order.
 	var member bool
-	if err := o.pool.QueryRow(ctx, `SELECT EXISTS (`+memberOrderSQL+
-		` AND m."AccountID" = (SELECT id FROM accounts WHERE "UserKey" = $1))`, keycloakID).Scan(&member); err != nil {
+	if err := o.pool.QueryRow(ctx, `SELECT EXISTS (`+
+		memberOfAccountSQL(`(SELECT id FROM accounts WHERE "UserKey" = $1)`)+`)`, keycloakID).Scan(&member); err != nil {
 		return nil, fmt.Errorf("o.pool.QueryRow [member]: %w", err)
 	}
 	if member {
@@ -123,7 +131,7 @@ func (o *OrdersDB) CloseStaleScheduledOrders(ctx context.Context) ([]uint, error
 			UPDATE orders s SET "Status" = $2, updated_at = now()
 			WHERE s."Status" = $1 AND s.starting_date <= now() AND s.deleted_at IS NULL
 				AND NOT EXISTS (`+unsettledChargeSQL+`)
-				AND (EXISTS (`+memberOrderSQL+` AND m."AccountID" = s."AccountID")
+				AND (EXISTS (`+memberOfAccountSQL(`s."AccountID"`)+`)
 					OR EXISTS (`+helphaverSQL+`)
 					OR NOT EXISTS (`+courseRedemptionSQL+`)
 					OR s.card_details_id IS NULL

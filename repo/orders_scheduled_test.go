@@ -671,6 +671,21 @@ func TestScheduledOrders_ManualMemberOnAnotherAccountOfTheEmail(t *testing.T) {
 	assert.Equal(t, []uint{uint(due)}, closed)
 }
 
+// A first registration, with no account for the key yet, is refused when the
+// email already pays on another account.
+func TestCreateScheduledOrder_FirstRegistrationEmailAlreadyPays(t *testing.T) {
+	db, ctx := newTestDB(t)
+	mustCreate(t, db, ctx, chargeOnCoupon("COURSE-FIRST"))
+	legacy, err := db.CreateAccount(ctx, Account{Email: null.StringFrom("KC-FIRST@example.com")})
+	require.NoError(t, err)
+	insertOrder(t, db, ctx, renewableOrder(legacy, common.OrderStatusPaid, time.Now()), "")
+	_, err = db.RedeemCoupon(ctx, "kc-first", "COURSE-FIRST", "IL")
+	require.NoError(t, err)
+
+	_, err = db.CreateScheduledOrder(ctx, scheduledReq("kc-first"))
+	assert.ErrorIs(t, err, common.ErrCouponActiveMember)
+}
+
 // A member who became a helphaver after registering keeps the grant: the order
 // is closed on the charge day, not charged (the payment would cancel the grant).
 func TestCloseStaleScheduledOrders_HelphaverMeanwhile(t *testing.T) {

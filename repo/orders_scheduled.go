@@ -70,10 +70,13 @@ func (o *OrdersDB) CreateScheduledOrder(ctx context.Context, req RequestOrder) (
 		return nil, fmt.Errorf("o.pool.QueryRow [charge_on]: %w", err)
 	}
 
-	// A member the monthly run already charges gets the coupon on that order.
+	// A member the monthly run already charges gets the coupon on that order. A
+	// first registration has no account with this key yet: its email still counts.
 	var member bool
 	if err := o.pool.QueryRow(ctx, `SELECT EXISTS (`+
-		memberOfAccountSQL(`(SELECT id FROM accounts WHERE "UserKey" = $1)`)+`)`, keycloakID).Scan(&member); err != nil {
+		memberOfAccountSQL(`(SELECT id FROM accounts WHERE "UserKey" = $1)`)+`) OR EXISTS (`+memberOrderSQL+
+		` AND m."AccountID" IN (SELECT id FROM accounts WHERE LOWER("Email") = LOWER(NULLIF($2, ''))))`,
+		keycloakID, req.Email.String).Scan(&member); err != nil {
 		return nil, fmt.Errorf("o.pool.QueryRow [member]: %w", err)
 	}
 	if member {

@@ -232,7 +232,7 @@ func buildAndGetCardDetailsWhereQuery() (string, string) {
 	whereString.WriteString(" WHERE")
 	whereCondition.WriteString("")
 
-	orderBy.WriteString(fmt.Sprintf(" ORDER BY updated_at %s", "desc"))
+	orderBy.WriteString(" ORDER BY updated_at DESC, id DESC")
 
 	if whereCondition.String() != "" {
 		whereString.WriteString(whereCondition.String())

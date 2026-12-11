@@ -77,12 +77,17 @@ func Test_offline_payment(t *testing.T) {
 
 // seedOtherAccountPayment writes another user's account, order and payment
 // directly: the API only lets a caller create their own account.
+//
+// Seeded rows are stamped a second in the past. The list handlers bound
+// updated_at by the app's time.Now() when no to-date is given, and a database
+// clock even a millisecond ahead (as on some dev machines) would put a row
+// stamped with its now() outside that bound.
 func seedOtherAccountPayment(t *testing.T, a *App, email string) {
 	t.Helper()
 	_, err := a.testPool(t).Exec(context.Background(), `
-		WITH acc AS (INSERT INTO accounts ("Email", created_at, updated_at) VALUES ($1, now(), now()) RETURNING id),
-		     ord AS (INSERT INTO orders ("AccountID", created_at, updated_at) SELECT id, now(), now() FROM acc RETURNING id)
-		INSERT INTO payments ("OrderID", created_at, updated_at) SELECT id, now(), now() FROM ord`, email)
+		WITH acc AS (INSERT INTO accounts ("Email", created_at, updated_at) VALUES ($1, now() - interval '1 second', now() - interval '1 second') RETURNING id),
+		     ord AS (INSERT INTO orders ("AccountID", created_at, updated_at) SELECT id, now() - interval '1 second', now() - interval '1 second' FROM acc RETURNING id)
+		INSERT INTO payments ("OrderID", created_at, updated_at) SELECT id, now() - interval '1 second', now() - interval '1 second' FROM ord`, email)
 	require.NoError(t, err)
 }
 
@@ -172,8 +177,8 @@ func seedCallerPayment(t *testing.T, a *App) {
 	t.Helper()
 	_, err := a.testPool(t).Exec(context.Background(), `
 		WITH ord AS (INSERT INTO orders ("AccountID", created_at, updated_at)
-		             SELECT id, now(), now() FROM accounts WHERE "UserKey" = $1 RETURNING id)
-		INSERT INTO payments ("OrderID", created_at, updated_at) SELECT id, now(), now() FROM ord`, USER_KEY)
+		             SELECT id, now() - interval '1 second', now() - interval '1 second' FROM accounts WHERE "UserKey" = $1 RETURNING id)
+		INSERT INTO payments ("OrderID", created_at, updated_at) SELECT id, now() - interval '1 second', now() - interval '1 second' FROM ord`, USER_KEY)
 	require.NoError(t, err)
 }
 

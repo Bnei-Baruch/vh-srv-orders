@@ -1,0 +1,549 @@
+probe POST    /checkout/notify                              -> 204 | X-Route: POST /checkout/notify | request-id: generated
+probe GET     /health                                       -> 204 | X-Route: GET /health | request-id: generated
+full  GET     /health                                       -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe GET     /orders/count/all                             -> 204 | X-Route: GET /orders/count/{filter} | request-id: generated
+full  GET     /orders/count/all                             -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe POST    /orders/flag                                  -> 204 | X-Route: POST /orders/flag | request-id: generated
+full  POST    /orders/flag                                  -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe POST    /orders/paid                                  -> 204 | X-Route: POST /orders/paid | request-id: generated
+full  POST    /orders/paid                                  -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe GET     /payments/activities                          -> 204 | X-Route: GET /payments/activities | request-id: generated
+full  GET     /payments/activities                          -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe GET     /payments/all/a@example.org                   -> 204 | X-Route: GET /payments/all/{email} | request-id: generated
+full  GET     /payments/all/a@example.org                   -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe GET     /payments/payment/m-1                         -> 204 | X-Route: GET /payments/payment/{paramx} | request-id: generated
+full  GET     /payments/payment/m-1                         -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe GET     /status/a@example.org                         -> 204 | X-Route: GET /status/{email} | request-id: generated
+full  GET     /status/a@example.org                         -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe POST    /v2/account/                                  -> 204 | X-Route: POST /v2/account/{$} | request-id: generated
+full  POST    /v2/account/                                  -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe GET     /v2/account/7                                 -> 204 | X-Route: GET /v2/account/{id} | request-id: generated
+full  GET     /v2/account/7                                 -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe PATCH   /v2/account/7                                 -> 204 | X-Route: PATCH /v2/account/{id} | request-id: generated
+full  PATCH   /v2/account/7                                 -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe DELETE  /v2/account/7                                 -> 204 | X-Route: DELETE /v2/account/{id} | request-id: generated
+full  DELETE  /v2/account/7                                 -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe DELETE  /v2/account/7/hard                            -> 204 | X-Route: DELETE /v2/account/{id}/hard | request-id: generated
+full  DELETE  /v2/account/7/hard                            -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe GET     /v2/account/email/a@example.org               -> 204 | X-Route: GET /v2/account/email/{email} | request-id: generated
+full  GET     /v2/account/email/a@example.org               -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe POST    /v2/account/merge                             -> 204 | X-Route: POST /v2/account/merge | request-id: generated
+full  POST    /v2/account/merge                             -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe GET     /v2/accounts                                  -> 204 | X-Route: GET /v2/accounts | request-id: generated
+full  GET     /v2/accounts                                  -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe POST    /v2/card_detail/                              -> 204 | X-Route: POST /v2/card_detail/{$} | request-id: generated
+full  POST    /v2/card_detail/                              -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe GET     /v2/card_detail/7                             -> 204 | X-Route: GET /v2/card_detail/{id} | request-id: generated
+full  GET     /v2/card_detail/7                             -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe PATCH   /v2/card_detail/7                             -> 204 | X-Route: PATCH /v2/card_detail/{id} | request-id: generated
+full  PATCH   /v2/card_detail/7                             -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe DELETE  /v2/card_detail/7                             -> 204 | X-Route: DELETE /v2/card_detail/{id} | request-id: generated
+full  DELETE  /v2/card_detail/7                             -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe GET     /v2/card_details                              -> 204 | X-Route: GET /v2/card_details | request-id: generated
+full  GET     /v2/card_details                              -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe GET     /v2/coupon/                                   -> 204 | X-Route: GET /v2/coupon/{$} | request-id: generated
+full  GET     /v2/coupon/                                   -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe POST    /v2/coupon/                                   -> 204 | X-Route: POST /v2/coupon/{$} | request-id: generated
+full  POST    /v2/coupon/                                   -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe PATCH   /v2/coupon/7                                  -> 204 | X-Route: PATCH /v2/coupon/{id} | request-id: generated
+full  PATCH   /v2/coupon/7                                  -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe DELETE  /v2/coupon/7/redemption/9                     -> 204 | X-Route: DELETE /v2/coupon/{id}/redemption/{rid} | request-id: generated
+full  DELETE  /v2/coupon/7/redemption/9                     -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe GET     /v2/coupon/7/redemptions                      -> 204 | X-Route: GET /v2/coupon/{id}/redemptions | request-id: generated
+full  GET     /v2/coupon/7/redemptions                      -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe GET     /v2/coupon/mine                               -> 204 | X-Route: GET /v2/coupon/mine | request-id: generated
+full  GET     /v2/coupon/mine                               -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe POST    /v2/coupon/redeem                             -> 204 | X-Route: POST /v2/coupon/redeem | request-id: generated
+full  POST    /v2/coupon/redeem                             -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe DELETE  /v2/hh_grant/kc-1                             -> 204 | X-Route: DELETE /v2/hh_grant/{keycloak_id} | request-id: generated
+full  DELETE  /v2/hh_grant/kc-1                             -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe GET     /v2/hh_request/                               -> 204 | X-Route: GET /v2/hh_request/{$} | request-id: generated
+full  GET     /v2/hh_request/                               -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe POST    /v2/hh_request/                               -> 204 | X-Route: POST /v2/hh_request/{$} | request-id: generated
+full  POST    /v2/hh_request/                               -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe POST    /v2/hh_request/7/conclude                     -> 204 | X-Route: POST /v2/hh_request/{id}/conclude | request-id: generated
+full  POST    /v2/hh_request/7/conclude                     -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe GET     /v2/manual_discount/                          -> 204 | X-Route: GET /v2/manual_discount/{$} | request-id: generated
+full  GET     /v2/manual_discount/                          -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe POST    /v2/manual_discount/                          -> 204 | X-Route: POST /v2/manual_discount/{$} | request-id: generated
+full  POST    /v2/manual_discount/                          -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe DELETE  /v2/manual_discount/kc-1                      -> 204 | X-Route: DELETE /v2/manual_discount/{keycloak_id} | request-id: generated
+full  DELETE  /v2/manual_discount/kc-1                      -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe POST    /v2/operation/                                -> 204 | X-Route: POST /v2/operation/{$} | request-id: generated
+full  POST    /v2/operation/                                -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe POST    /v2/operation/revert                          -> 204 | X-Route: POST /v2/operation/revert | request-id: generated
+full  POST    /v2/operation/revert                          -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe POST    /v2/order/                                    -> 204 | X-Route: POST /v2/order/{$} | request-id: generated
+full  POST    /v2/order/                                    -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe GET     /v2/order/7                                   -> 204 | X-Route: GET /v2/order/{id} | request-id: generated
+full  GET     /v2/order/7                                   -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe PATCH   /v2/order/7                                   -> 204 | X-Route: PATCH /v2/order/{id} | request-id: generated
+full  PATCH   /v2/order/7                                   -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe DELETE  /v2/order/7                                   -> 204 | X-Route: DELETE /v2/order/{id} | request-id: generated
+full  DELETE  /v2/order/7                                   -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe POST    /v2/order/offline                             -> 204 | X-Route: POST /v2/order/offline | request-id: generated
+full  POST    /v2/order/offline                             -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe POST    /v2/order/update_token                        -> 204 | X-Route: POST /v2/order/update_token | request-id: generated
+full  POST    /v2/order/update_token                        -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe GET     /v2/orders                                    -> 204 | X-Route: GET /v2/orders | request-id: generated
+full  GET     /v2/orders                                    -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe PATCH   /v2/payment/                                  -> 204 | X-Route: PATCH /v2/payment/{$} | request-id: generated
+full  PATCH   /v2/payment/                                  -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe GET     /v2/payment/7                                 -> 204 | X-Route: GET /v2/payment/{id} | request-id: generated
+full  GET     /v2/payment/7                                 -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe DELETE  /v2/payment/7                                 -> 204 | X-Route: DELETE /v2/payment/{id} | request-id: generated
+full  DELETE  /v2/payment/7                                 -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe GET     /v2/payments                                  -> 204 | X-Route: GET /v2/payments | request-id: generated
+full  GET     /v2/payments                                  -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe GET     /v2/pricing/monthly/kc-1                      -> 204 | X-Route: GET /v2/pricing/monthly/{keycloak_id} | request-id: generated
+full  GET     /v2/pricing/monthly/kc-1                      -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe GET     /v2/special/                                  -> 204 | X-Route: GET /v2/special/{$} | request-id: generated
+full  GET     /v2/special/                                  -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe POST    /v2/special/                                  -> 204 | X-Route: POST /v2/special/{$} | request-id: generated
+full  POST    /v2/special/                                  -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe DELETE  /v2/special/7                                 -> 204 | X-Route: DELETE /v2/special/{id} | request-id: generated
+full  DELETE  /v2/special/7                                 -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe DELETE  /v2/special/delete/kc-1                       -> 204 | X-Route: DELETE /v2/special/delete/{keycloak_id} | request-id: generated
+full  DELETE  /v2/special/delete/kc-1                       -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe GET     /v2/special/email/a@example.org               -> 204 | X-Route: GET /v2/special/email/{email} | request-id: generated
+full  GET     /v2/special/email/a@example.org               -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe GET     /v2/special/id/7                              -> 204 | X-Route: GET /v2/special/id/{id} | request-id: generated
+full  GET     /v2/special/id/7                              -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe GET     /v2/special/keycloak_id/kc-1                  -> 204 | X-Route: GET /v2/special/keycloak_id/{keycloak_id} | request-id: generated
+full  GET     /v2/special/keycloak_id/kc-1                  -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe POST    /v2/special/update                            -> 204 | X-Route: POST /v2/special/update | request-id: generated
+full  POST    /v2/special/update                            -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe POST    /v2/transaction/                              -> 204 | X-Route: POST /v2/transaction/{$} | request-id: generated
+full  POST    /v2/transaction/                              -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe PATCH   /v2/transaction/                              -> 204 | X-Route: PATCH /v2/transaction/{$} | request-id: generated
+full  PATCH   /v2/transaction/                              -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe GET     /v2/transaction/7                             -> 204 | X-Route: GET /v2/transaction/{id} | request-id: generated
+full  GET     /v2/transaction/7                             -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe POST    /v2/transaction/new_token                     -> 204 | X-Route: POST /v2/transaction/new_token | request-id: generated
+full  POST    /v2/transaction/new_token                     -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe POST    /v2/transaction/new_token_no_cvv              -> 204 | X-Route: POST /v2/transaction/new_token_no_cvv | request-id: generated
+full  POST    /v2/transaction/new_token_no_cvv              -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe GET     /checkout/notify                              -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe PUT     /checkout/notify                              -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe PATCH   /checkout/notify                              -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe DELETE  /checkout/notify                              -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe HEAD    /checkout/notify                              -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe POST    /checkout/notify/                             -> 307 | Location: /checkout/notify | no-request-id
+probe OPTIONS /checkout/notify                              -> 204 | Access-Control-Allow-Origin: * | Access-Control-Allow-Credentials: true | Access-Control-Allow-Methods: GET,POST,PUT,PATCH,DELETE,OPTIONS | Access-Control-Allow-Headers: Origin,Content-Type,Authorization | Access-Control-Max-Age: 43200 | request-id: generated
+cors  POST    /checkout/notify                              -> 204 | X-Route: POST /checkout/notify | Access-Control-Allow-Origin: * | Access-Control-Allow-Credentials: true | Access-Control-Expose-Headers: Content-Length | request-id: generated
+probe POST    /health                                       -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe PUT     /health                                       -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe PATCH   /health                                       -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe DELETE  /health                                       -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe HEAD    /health                                       -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe GET     /health/                                      -> 301 | Location: /health | Content-Type: text/html; charset=utf-8 | no-request-id | body: <a href="/health">Moved Permanently</a>.
+probe OPTIONS /health                                       -> 204 | Access-Control-Allow-Origin: * | Access-Control-Allow-Credentials: true | Access-Control-Allow-Methods: GET,POST,PUT,PATCH,DELETE,OPTIONS | Access-Control-Allow-Headers: Origin,Content-Type,Authorization | Access-Control-Max-Age: 43200 | request-id: generated
+cors  GET     /health                                       -> 204 | X-Route: GET /health | Access-Control-Allow-Origin: * | Access-Control-Allow-Credentials: true | Access-Control-Expose-Headers: Content-Length | request-id: generated
+probe POST    /orders/count/all                             -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe PUT     /orders/count/all                             -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe PATCH   /orders/count/all                             -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe DELETE  /orders/count/all                             -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe HEAD    /orders/count/all                             -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe GET     /orders/count/all/                            -> 301 | Location: /orders/count/all | Content-Type: text/html; charset=utf-8 | no-request-id | body: <a href="/orders/count/all">Moved Permanently</a>.
+probe OPTIONS /orders/count/all                             -> 204 | Access-Control-Allow-Origin: * | Access-Control-Allow-Credentials: true | Access-Control-Allow-Methods: GET,POST,PUT,PATCH,DELETE,OPTIONS | Access-Control-Allow-Headers: Origin,Content-Type,Authorization | Access-Control-Max-Age: 43200 | request-id: generated
+cors  GET     /orders/count/all                             -> 204 | X-Route: GET /orders/count/{filter} | Access-Control-Allow-Origin: * | Access-Control-Allow-Credentials: true | Access-Control-Expose-Headers: Content-Length | request-id: generated
+probe GET     /orders/flag                                  -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe PUT     /orders/flag                                  -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe PATCH   /orders/flag                                  -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe DELETE  /orders/flag                                  -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe HEAD    /orders/flag                                  -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe POST    /orders/flag/                                 -> 307 | Location: /orders/flag | no-request-id
+probe OPTIONS /orders/flag                                  -> 204 | Access-Control-Allow-Origin: * | Access-Control-Allow-Credentials: true | Access-Control-Allow-Methods: GET,POST,PUT,PATCH,DELETE,OPTIONS | Access-Control-Allow-Headers: Origin,Content-Type,Authorization | Access-Control-Max-Age: 43200 | request-id: generated
+cors  POST    /orders/flag                                  -> 204 | X-Route: POST /orders/flag | Access-Control-Allow-Origin: * | Access-Control-Allow-Credentials: true | Access-Control-Expose-Headers: Content-Length | request-id: generated
+probe GET     /orders/paid                                  -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe PUT     /orders/paid                                  -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe PATCH   /orders/paid                                  -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe DELETE  /orders/paid                                  -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe HEAD    /orders/paid                                  -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe POST    /orders/paid/                                 -> 307 | Location: /orders/paid | no-request-id
+probe OPTIONS /orders/paid                                  -> 204 | Access-Control-Allow-Origin: * | Access-Control-Allow-Credentials: true | Access-Control-Allow-Methods: GET,POST,PUT,PATCH,DELETE,OPTIONS | Access-Control-Allow-Headers: Origin,Content-Type,Authorization | Access-Control-Max-Age: 43200 | request-id: generated
+cors  POST    /orders/paid                                  -> 204 | X-Route: POST /orders/paid | Access-Control-Allow-Origin: * | Access-Control-Allow-Credentials: true | Access-Control-Expose-Headers: Content-Length | request-id: generated
+probe POST    /payments/activities                          -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe PUT     /payments/activities                          -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe PATCH   /payments/activities                          -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe DELETE  /payments/activities                          -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe HEAD    /payments/activities                          -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe GET     /payments/activities/                         -> 301 | Location: /payments/activities | Content-Type: text/html; charset=utf-8 | no-request-id | body: <a href="/payments/activities">Moved Permanently</a>.
+probe OPTIONS /payments/activities                          -> 204 | Access-Control-Allow-Origin: * | Access-Control-Allow-Credentials: true | Access-Control-Allow-Methods: GET,POST,PUT,PATCH,DELETE,OPTIONS | Access-Control-Allow-Headers: Origin,Content-Type,Authorization | Access-Control-Max-Age: 43200 | request-id: generated
+cors  GET     /payments/activities                          -> 204 | X-Route: GET /payments/activities | Access-Control-Allow-Origin: * | Access-Control-Allow-Credentials: true | Access-Control-Expose-Headers: Content-Length | request-id: generated
+probe POST    /payments/all/a@example.org                   -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe PUT     /payments/all/a@example.org                   -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe PATCH   /payments/all/a@example.org                   -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe DELETE  /payments/all/a@example.org                   -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe HEAD    /payments/all/a@example.org                   -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe GET     /payments/all/a@example.org/                  -> 301 | Location: /payments/all/a@example.org | Content-Type: text/html; charset=utf-8 | no-request-id | body: <a href="/payments/all/a@example.org">Moved Permanently</a>.
+probe OPTIONS /payments/all/a@example.org                   -> 204 | Access-Control-Allow-Origin: * | Access-Control-Allow-Credentials: true | Access-Control-Allow-Methods: GET,POST,PUT,PATCH,DELETE,OPTIONS | Access-Control-Allow-Headers: Origin,Content-Type,Authorization | Access-Control-Max-Age: 43200 | request-id: generated
+cors  GET     /payments/all/a@example.org                   -> 204 | X-Route: GET /payments/all/{email} | Access-Control-Allow-Origin: * | Access-Control-Allow-Credentials: true | Access-Control-Expose-Headers: Content-Length | request-id: generated
+probe POST    /payments/payment/m-1                         -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe PUT     /payments/payment/m-1                         -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe PATCH   /payments/payment/m-1                         -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe DELETE  /payments/payment/m-1                         -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe HEAD    /payments/payment/m-1                         -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe GET     /payments/payment/m-1/                        -> 301 | Location: /payments/payment/m-1 | Content-Type: text/html; charset=utf-8 | no-request-id | body: <a href="/payments/payment/m-1">Moved Permanently</a>.
+probe OPTIONS /payments/payment/m-1                         -> 204 | Access-Control-Allow-Origin: * | Access-Control-Allow-Credentials: true | Access-Control-Allow-Methods: GET,POST,PUT,PATCH,DELETE,OPTIONS | Access-Control-Allow-Headers: Origin,Content-Type,Authorization | Access-Control-Max-Age: 43200 | request-id: generated
+cors  GET     /payments/payment/m-1                         -> 204 | X-Route: GET /payments/payment/{paramx} | Access-Control-Allow-Origin: * | Access-Control-Allow-Credentials: true | Access-Control-Expose-Headers: Content-Length | request-id: generated
+probe POST    /status/a@example.org                         -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe PUT     /status/a@example.org                         -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe PATCH   /status/a@example.org                         -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe DELETE  /status/a@example.org                         -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe HEAD    /status/a@example.org                         -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe GET     /status/a@example.org/                        -> 301 | Location: /status/a@example.org | Content-Type: text/html; charset=utf-8 | no-request-id | body: <a href="/status/a@example.org">Moved Permanently</a>.
+probe OPTIONS /status/a@example.org                         -> 204 | Access-Control-Allow-Origin: * | Access-Control-Allow-Credentials: true | Access-Control-Allow-Methods: GET,POST,PUT,PATCH,DELETE,OPTIONS | Access-Control-Allow-Headers: Origin,Content-Type,Authorization | Access-Control-Max-Age: 43200 | request-id: generated
+cors  GET     /status/a@example.org                         -> 204 | X-Route: GET /status/{email} | Access-Control-Allow-Origin: * | Access-Control-Allow-Credentials: true | Access-Control-Expose-Headers: Content-Length | request-id: generated
+probe GET     /v2/account/                                  -> 301 | Location: /v2/account | Content-Type: text/html; charset=utf-8 | no-request-id | body: <a href="/v2/account">Moved Permanently</a>.
+probe PUT     /v2/account/                                  -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe PATCH   /v2/account/                                  -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe DELETE  /v2/account/                                  -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe HEAD    /v2/account/                                  -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe POST    /v2/account                                   -> 307 | Location: /v2/account/ | no-request-id
+probe POST    /v2/account/x                                 -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe OPTIONS /v2/account/                                  -> 204 | Access-Control-Allow-Origin: * | Access-Control-Allow-Credentials: true | Access-Control-Allow-Methods: GET,POST,PUT,PATCH,DELETE,OPTIONS | Access-Control-Allow-Headers: Origin,Content-Type,Authorization | Access-Control-Max-Age: 43200 | request-id: generated
+cors  POST    /v2/account/                                  -> 204 | X-Route: POST /v2/account/{$} | Access-Control-Allow-Origin: * | Access-Control-Allow-Credentials: true | Access-Control-Expose-Headers: Content-Length | request-id: generated
+probe POST    /v2/account/7                                 -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe PUT     /v2/account/7                                 -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe HEAD    /v2/account/7                                 -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe GET     /v2/account/7/                                -> 301 | Location: /v2/account/7 | Content-Type: text/html; charset=utf-8 | no-request-id | body: <a href="/v2/account/7">Moved Permanently</a>.
+probe OPTIONS /v2/account/7                                 -> 204 | Access-Control-Allow-Origin: * | Access-Control-Allow-Credentials: true | Access-Control-Allow-Methods: GET,POST,PUT,PATCH,DELETE,OPTIONS | Access-Control-Allow-Headers: Origin,Content-Type,Authorization | Access-Control-Max-Age: 43200 | request-id: generated
+cors  GET     /v2/account/7                                 -> 204 | X-Route: GET /v2/account/{id} | Access-Control-Allow-Origin: * | Access-Control-Allow-Credentials: true | Access-Control-Expose-Headers: Content-Length | request-id: generated
+probe GET     /v2/account/7/hard                            -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe POST    /v2/account/7/hard                            -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe PUT     /v2/account/7/hard                            -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe PATCH   /v2/account/7/hard                            -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe HEAD    /v2/account/7/hard                            -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe DELETE  /v2/account/7/hard/                           -> 307 | Location: /v2/account/7/hard | no-request-id
+probe OPTIONS /v2/account/7/hard                            -> 204 | Access-Control-Allow-Origin: * | Access-Control-Allow-Credentials: true | Access-Control-Allow-Methods: GET,POST,PUT,PATCH,DELETE,OPTIONS | Access-Control-Allow-Headers: Origin,Content-Type,Authorization | Access-Control-Max-Age: 43200 | request-id: generated
+cors  DELETE  /v2/account/7/hard                            -> 204 | X-Route: DELETE /v2/account/{id}/hard | Access-Control-Allow-Origin: * | Access-Control-Allow-Credentials: true | Access-Control-Expose-Headers: Content-Length | request-id: generated
+probe POST    /v2/account/email/a@example.org               -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe PUT     /v2/account/email/a@example.org               -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe PATCH   /v2/account/email/a@example.org               -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe DELETE  /v2/account/email/a@example.org               -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe HEAD    /v2/account/email/a@example.org               -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe GET     /v2/account/email/a@example.org/              -> 301 | Location: /v2/account/email/a@example.org | Content-Type: text/html; charset=utf-8 | no-request-id | body: <a href="/v2/account/email/a@example.org">Moved Permanently</a>.
+probe OPTIONS /v2/account/email/a@example.org               -> 204 | Access-Control-Allow-Origin: * | Access-Control-Allow-Credentials: true | Access-Control-Allow-Methods: GET,POST,PUT,PATCH,DELETE,OPTIONS | Access-Control-Allow-Headers: Origin,Content-Type,Authorization | Access-Control-Max-Age: 43200 | request-id: generated
+cors  GET     /v2/account/email/a@example.org               -> 204 | X-Route: GET /v2/account/email/{email} | Access-Control-Allow-Origin: * | Access-Control-Allow-Credentials: true | Access-Control-Expose-Headers: Content-Length | request-id: generated
+probe GET     /v2/account/merge                             -> 204 | X-Route: GET /v2/account/{id} | request-id: generated
+probe PUT     /v2/account/merge                             -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe PATCH   /v2/account/merge                             -> 204 | X-Route: PATCH /v2/account/{id} | request-id: generated
+probe DELETE  /v2/account/merge                             -> 204 | X-Route: DELETE /v2/account/{id} | request-id: generated
+probe HEAD    /v2/account/merge                             -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe POST    /v2/account/merge/                            -> 307 | Location: /v2/account/merge | no-request-id
+probe OPTIONS /v2/account/merge                             -> 204 | Access-Control-Allow-Origin: * | Access-Control-Allow-Credentials: true | Access-Control-Allow-Methods: GET,POST,PUT,PATCH,DELETE,OPTIONS | Access-Control-Allow-Headers: Origin,Content-Type,Authorization | Access-Control-Max-Age: 43200 | request-id: generated
+cors  POST    /v2/account/merge                             -> 204 | X-Route: POST /v2/account/merge | Access-Control-Allow-Origin: * | Access-Control-Allow-Credentials: true | Access-Control-Expose-Headers: Content-Length | request-id: generated
+probe POST    /v2/accounts                                  -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe PUT     /v2/accounts                                  -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe PATCH   /v2/accounts                                  -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe DELETE  /v2/accounts                                  -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe HEAD    /v2/accounts                                  -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe GET     /v2/accounts/                                 -> 301 | Location: /v2/accounts | Content-Type: text/html; charset=utf-8 | no-request-id | body: <a href="/v2/accounts">Moved Permanently</a>.
+probe OPTIONS /v2/accounts                                  -> 204 | Access-Control-Allow-Origin: * | Access-Control-Allow-Credentials: true | Access-Control-Allow-Methods: GET,POST,PUT,PATCH,DELETE,OPTIONS | Access-Control-Allow-Headers: Origin,Content-Type,Authorization | Access-Control-Max-Age: 43200 | request-id: generated
+cors  GET     /v2/accounts                                  -> 204 | X-Route: GET /v2/accounts | Access-Control-Allow-Origin: * | Access-Control-Allow-Credentials: true | Access-Control-Expose-Headers: Content-Length | request-id: generated
+probe GET     /v2/card_detail/                              -> 301 | Location: /v2/card_detail | Content-Type: text/html; charset=utf-8 | no-request-id | body: <a href="/v2/card_detail">Moved Permanently</a>.
+probe PUT     /v2/card_detail/                              -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe PATCH   /v2/card_detail/                              -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe DELETE  /v2/card_detail/                              -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe HEAD    /v2/card_detail/                              -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe POST    /v2/card_detail                               -> 307 | Location: /v2/card_detail/ | no-request-id
+probe POST    /v2/card_detail/x                             -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe OPTIONS /v2/card_detail/                              -> 204 | Access-Control-Allow-Origin: * | Access-Control-Allow-Credentials: true | Access-Control-Allow-Methods: GET,POST,PUT,PATCH,DELETE,OPTIONS | Access-Control-Allow-Headers: Origin,Content-Type,Authorization | Access-Control-Max-Age: 43200 | request-id: generated
+cors  POST    /v2/card_detail/                              -> 204 | X-Route: POST /v2/card_detail/{$} | Access-Control-Allow-Origin: * | Access-Control-Allow-Credentials: true | Access-Control-Expose-Headers: Content-Length | request-id: generated
+probe POST    /v2/card_detail/7                             -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe PUT     /v2/card_detail/7                             -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe HEAD    /v2/card_detail/7                             -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe GET     /v2/card_detail/7/                            -> 301 | Location: /v2/card_detail/7 | Content-Type: text/html; charset=utf-8 | no-request-id | body: <a href="/v2/card_detail/7">Moved Permanently</a>.
+probe OPTIONS /v2/card_detail/7                             -> 204 | Access-Control-Allow-Origin: * | Access-Control-Allow-Credentials: true | Access-Control-Allow-Methods: GET,POST,PUT,PATCH,DELETE,OPTIONS | Access-Control-Allow-Headers: Origin,Content-Type,Authorization | Access-Control-Max-Age: 43200 | request-id: generated
+cors  GET     /v2/card_detail/7                             -> 204 | X-Route: GET /v2/card_detail/{id} | Access-Control-Allow-Origin: * | Access-Control-Allow-Credentials: true | Access-Control-Expose-Headers: Content-Length | request-id: generated
+probe POST    /v2/card_details                              -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe PUT     /v2/card_details                              -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe PATCH   /v2/card_details                              -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe DELETE  /v2/card_details                              -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe HEAD    /v2/card_details                              -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe GET     /v2/card_details/                             -> 301 | Location: /v2/card_details | Content-Type: text/html; charset=utf-8 | no-request-id | body: <a href="/v2/card_details">Moved Permanently</a>.
+probe OPTIONS /v2/card_details                              -> 204 | Access-Control-Allow-Origin: * | Access-Control-Allow-Credentials: true | Access-Control-Allow-Methods: GET,POST,PUT,PATCH,DELETE,OPTIONS | Access-Control-Allow-Headers: Origin,Content-Type,Authorization | Access-Control-Max-Age: 43200 | request-id: generated
+cors  GET     /v2/card_details                              -> 204 | X-Route: GET /v2/card_details | Access-Control-Allow-Origin: * | Access-Control-Allow-Credentials: true | Access-Control-Expose-Headers: Content-Length | request-id: generated
+probe PUT     /v2/coupon/                                   -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe PATCH   /v2/coupon/                                   -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe DELETE  /v2/coupon/                                   -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe HEAD    /v2/coupon/                                   -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe GET     /v2/coupon                                    -> 301 | Location: /v2/coupon/ | Content-Type: text/html; charset=utf-8 | no-request-id | body: <a href="/v2/coupon/">Moved Permanently</a>.
+probe GET     /v2/coupon/x                                  -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe OPTIONS /v2/coupon/                                   -> 204 | Access-Control-Allow-Origin: * | Access-Control-Allow-Credentials: true | Access-Control-Allow-Methods: GET,POST,PUT,PATCH,DELETE,OPTIONS | Access-Control-Allow-Headers: Origin,Content-Type,Authorization | Access-Control-Max-Age: 43200 | request-id: generated
+cors  GET     /v2/coupon/                                   -> 204 | X-Route: GET /v2/coupon/{$} | Access-Control-Allow-Origin: * | Access-Control-Allow-Credentials: true | Access-Control-Expose-Headers: Content-Length | request-id: generated
+probe GET     /v2/coupon/7                                  -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe POST    /v2/coupon/7                                  -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe PUT     /v2/coupon/7                                  -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe DELETE  /v2/coupon/7                                  -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe HEAD    /v2/coupon/7                                  -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe PATCH   /v2/coupon/7/                                 -> 307 | Location: /v2/coupon/7 | no-request-id
+probe OPTIONS /v2/coupon/7                                  -> 204 | Access-Control-Allow-Origin: * | Access-Control-Allow-Credentials: true | Access-Control-Allow-Methods: GET,POST,PUT,PATCH,DELETE,OPTIONS | Access-Control-Allow-Headers: Origin,Content-Type,Authorization | Access-Control-Max-Age: 43200 | request-id: generated
+cors  PATCH   /v2/coupon/7                                  -> 204 | X-Route: PATCH /v2/coupon/{id} | Access-Control-Allow-Origin: * | Access-Control-Allow-Credentials: true | Access-Control-Expose-Headers: Content-Length | request-id: generated
+probe GET     /v2/coupon/7/redemption/9                     -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe POST    /v2/coupon/7/redemption/9                     -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe PUT     /v2/coupon/7/redemption/9                     -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe PATCH   /v2/coupon/7/redemption/9                     -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe HEAD    /v2/coupon/7/redemption/9                     -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe DELETE  /v2/coupon/7/redemption/9/                    -> 307 | Location: /v2/coupon/7/redemption/9 | no-request-id
+probe OPTIONS /v2/coupon/7/redemption/9                     -> 204 | Access-Control-Allow-Origin: * | Access-Control-Allow-Credentials: true | Access-Control-Allow-Methods: GET,POST,PUT,PATCH,DELETE,OPTIONS | Access-Control-Allow-Headers: Origin,Content-Type,Authorization | Access-Control-Max-Age: 43200 | request-id: generated
+cors  DELETE  /v2/coupon/7/redemption/9                     -> 204 | X-Route: DELETE /v2/coupon/{id}/redemption/{rid} | Access-Control-Allow-Origin: * | Access-Control-Allow-Credentials: true | Access-Control-Expose-Headers: Content-Length | request-id: generated
+probe POST    /v2/coupon/7/redemptions                      -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe PUT     /v2/coupon/7/redemptions                      -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe PATCH   /v2/coupon/7/redemptions                      -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe DELETE  /v2/coupon/7/redemptions                      -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe HEAD    /v2/coupon/7/redemptions                      -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe GET     /v2/coupon/7/redemptions/                     -> 301 | Location: /v2/coupon/7/redemptions | Content-Type: text/html; charset=utf-8 | no-request-id | body: <a href="/v2/coupon/7/redemptions">Moved Permanently</a>.
+probe OPTIONS /v2/coupon/7/redemptions                      -> 204 | Access-Control-Allow-Origin: * | Access-Control-Allow-Credentials: true | Access-Control-Allow-Methods: GET,POST,PUT,PATCH,DELETE,OPTIONS | Access-Control-Allow-Headers: Origin,Content-Type,Authorization | Access-Control-Max-Age: 43200 | request-id: generated
+cors  GET     /v2/coupon/7/redemptions                      -> 204 | X-Route: GET /v2/coupon/{id}/redemptions | Access-Control-Allow-Origin: * | Access-Control-Allow-Credentials: true | Access-Control-Expose-Headers: Content-Length | request-id: generated
+probe POST    /v2/coupon/mine                               -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe PUT     /v2/coupon/mine                               -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe PATCH   /v2/coupon/mine                               -> 204 | X-Route: PATCH /v2/coupon/{id} | request-id: generated
+probe DELETE  /v2/coupon/mine                               -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe HEAD    /v2/coupon/mine                               -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe GET     /v2/coupon/mine/                              -> 301 | Location: /v2/coupon/mine | Content-Type: text/html; charset=utf-8 | no-request-id | body: <a href="/v2/coupon/mine">Moved Permanently</a>.
+probe OPTIONS /v2/coupon/mine                               -> 204 | Access-Control-Allow-Origin: * | Access-Control-Allow-Credentials: true | Access-Control-Allow-Methods: GET,POST,PUT,PATCH,DELETE,OPTIONS | Access-Control-Allow-Headers: Origin,Content-Type,Authorization | Access-Control-Max-Age: 43200 | request-id: generated
+cors  GET     /v2/coupon/mine                               -> 204 | X-Route: GET /v2/coupon/mine | Access-Control-Allow-Origin: * | Access-Control-Allow-Credentials: true | Access-Control-Expose-Headers: Content-Length | request-id: generated
+probe GET     /v2/coupon/redeem                             -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe PUT     /v2/coupon/redeem                             -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe PATCH   /v2/coupon/redeem                             -> 204 | X-Route: PATCH /v2/coupon/{id} | request-id: generated
+probe DELETE  /v2/coupon/redeem                             -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe HEAD    /v2/coupon/redeem                             -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe POST    /v2/coupon/redeem/                            -> 307 | Location: /v2/coupon/redeem | no-request-id
+probe OPTIONS /v2/coupon/redeem                             -> 204 | Access-Control-Allow-Origin: * | Access-Control-Allow-Credentials: true | Access-Control-Allow-Methods: GET,POST,PUT,PATCH,DELETE,OPTIONS | Access-Control-Allow-Headers: Origin,Content-Type,Authorization | Access-Control-Max-Age: 43200 | request-id: generated
+cors  POST    /v2/coupon/redeem                             -> 204 | X-Route: POST /v2/coupon/redeem | Access-Control-Allow-Origin: * | Access-Control-Allow-Credentials: true | Access-Control-Expose-Headers: Content-Length | request-id: generated
+probe GET     /v2/hh_grant/kc-1                             -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe POST    /v2/hh_grant/kc-1                             -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe PUT     /v2/hh_grant/kc-1                             -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe PATCH   /v2/hh_grant/kc-1                             -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe HEAD    /v2/hh_grant/kc-1                             -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe DELETE  /v2/hh_grant/kc-1/                            -> 307 | Location: /v2/hh_grant/kc-1 | no-request-id
+probe OPTIONS /v2/hh_grant/kc-1                             -> 204 | Access-Control-Allow-Origin: * | Access-Control-Allow-Credentials: true | Access-Control-Allow-Methods: GET,POST,PUT,PATCH,DELETE,OPTIONS | Access-Control-Allow-Headers: Origin,Content-Type,Authorization | Access-Control-Max-Age: 43200 | request-id: generated
+cors  DELETE  /v2/hh_grant/kc-1                             -> 204 | X-Route: DELETE /v2/hh_grant/{keycloak_id} | Access-Control-Allow-Origin: * | Access-Control-Allow-Credentials: true | Access-Control-Expose-Headers: Content-Length | request-id: generated
+probe PUT     /v2/hh_request/                               -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe PATCH   /v2/hh_request/                               -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe DELETE  /v2/hh_request/                               -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe HEAD    /v2/hh_request/                               -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe GET     /v2/hh_request                                -> 301 | Location: /v2/hh_request/ | Content-Type: text/html; charset=utf-8 | no-request-id | body: <a href="/v2/hh_request/">Moved Permanently</a>.
+probe GET     /v2/hh_request/x                              -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe OPTIONS /v2/hh_request/                               -> 204 | Access-Control-Allow-Origin: * | Access-Control-Allow-Credentials: true | Access-Control-Allow-Methods: GET,POST,PUT,PATCH,DELETE,OPTIONS | Access-Control-Allow-Headers: Origin,Content-Type,Authorization | Access-Control-Max-Age: 43200 | request-id: generated
+cors  GET     /v2/hh_request/                               -> 204 | X-Route: GET /v2/hh_request/{$} | Access-Control-Allow-Origin: * | Access-Control-Allow-Credentials: true | Access-Control-Expose-Headers: Content-Length | request-id: generated
+probe GET     /v2/hh_request/7/conclude                     -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe PUT     /v2/hh_request/7/conclude                     -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe PATCH   /v2/hh_request/7/conclude                     -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe DELETE  /v2/hh_request/7/conclude                     -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe HEAD    /v2/hh_request/7/conclude                     -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe POST    /v2/hh_request/7/conclude/                    -> 307 | Location: /v2/hh_request/7/conclude | no-request-id
+probe OPTIONS /v2/hh_request/7/conclude                     -> 204 | Access-Control-Allow-Origin: * | Access-Control-Allow-Credentials: true | Access-Control-Allow-Methods: GET,POST,PUT,PATCH,DELETE,OPTIONS | Access-Control-Allow-Headers: Origin,Content-Type,Authorization | Access-Control-Max-Age: 43200 | request-id: generated
+cors  POST    /v2/hh_request/7/conclude                     -> 204 | X-Route: POST /v2/hh_request/{id}/conclude | Access-Control-Allow-Origin: * | Access-Control-Allow-Credentials: true | Access-Control-Expose-Headers: Content-Length | request-id: generated
+probe PUT     /v2/manual_discount/                          -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe PATCH   /v2/manual_discount/                          -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe DELETE  /v2/manual_discount/                          -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe HEAD    /v2/manual_discount/                          -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe GET     /v2/manual_discount                           -> 301 | Location: /v2/manual_discount/ | Content-Type: text/html; charset=utf-8 | no-request-id | body: <a href="/v2/manual_discount/">Moved Permanently</a>.
+probe GET     /v2/manual_discount/x                         -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe OPTIONS /v2/manual_discount/                          -> 204 | Access-Control-Allow-Origin: * | Access-Control-Allow-Credentials: true | Access-Control-Allow-Methods: GET,POST,PUT,PATCH,DELETE,OPTIONS | Access-Control-Allow-Headers: Origin,Content-Type,Authorization | Access-Control-Max-Age: 43200 | request-id: generated
+cors  GET     /v2/manual_discount/                          -> 204 | X-Route: GET /v2/manual_discount/{$} | Access-Control-Allow-Origin: * | Access-Control-Allow-Credentials: true | Access-Control-Expose-Headers: Content-Length | request-id: generated
+probe GET     /v2/manual_discount/kc-1                      -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe POST    /v2/manual_discount/kc-1                      -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe PUT     /v2/manual_discount/kc-1                      -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe PATCH   /v2/manual_discount/kc-1                      -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe HEAD    /v2/manual_discount/kc-1                      -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe DELETE  /v2/manual_discount/kc-1/                     -> 307 | Location: /v2/manual_discount/kc-1 | no-request-id
+probe OPTIONS /v2/manual_discount/kc-1                      -> 204 | Access-Control-Allow-Origin: * | Access-Control-Allow-Credentials: true | Access-Control-Allow-Methods: GET,POST,PUT,PATCH,DELETE,OPTIONS | Access-Control-Allow-Headers: Origin,Content-Type,Authorization | Access-Control-Max-Age: 43200 | request-id: generated
+cors  DELETE  /v2/manual_discount/kc-1                      -> 204 | X-Route: DELETE /v2/manual_discount/{keycloak_id} | Access-Control-Allow-Origin: * | Access-Control-Allow-Credentials: true | Access-Control-Expose-Headers: Content-Length | request-id: generated
+probe GET     /v2/operation/                                -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe PUT     /v2/operation/                                -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe PATCH   /v2/operation/                                -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe DELETE  /v2/operation/                                -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe HEAD    /v2/operation/                                -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe POST    /v2/operation                                 -> 307 | Location: /v2/operation/ | no-request-id
+probe POST    /v2/operation/x                               -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe OPTIONS /v2/operation/                                -> 204 | Access-Control-Allow-Origin: * | Access-Control-Allow-Credentials: true | Access-Control-Allow-Methods: GET,POST,PUT,PATCH,DELETE,OPTIONS | Access-Control-Allow-Headers: Origin,Content-Type,Authorization | Access-Control-Max-Age: 43200 | request-id: generated
+cors  POST    /v2/operation/                                -> 204 | X-Route: POST /v2/operation/{$} | Access-Control-Allow-Origin: * | Access-Control-Allow-Credentials: true | Access-Control-Expose-Headers: Content-Length | request-id: generated
+probe GET     /v2/operation/revert                          -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe PUT     /v2/operation/revert                          -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe PATCH   /v2/operation/revert                          -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe DELETE  /v2/operation/revert                          -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe HEAD    /v2/operation/revert                          -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe POST    /v2/operation/revert/                         -> 307 | Location: /v2/operation/revert | no-request-id
+probe OPTIONS /v2/operation/revert                          -> 204 | Access-Control-Allow-Origin: * | Access-Control-Allow-Credentials: true | Access-Control-Allow-Methods: GET,POST,PUT,PATCH,DELETE,OPTIONS | Access-Control-Allow-Headers: Origin,Content-Type,Authorization | Access-Control-Max-Age: 43200 | request-id: generated
+cors  POST    /v2/operation/revert                          -> 204 | X-Route: POST /v2/operation/revert | Access-Control-Allow-Origin: * | Access-Control-Allow-Credentials: true | Access-Control-Expose-Headers: Content-Length | request-id: generated
+probe GET     /v2/order/                                    -> 301 | Location: /v2/order | Content-Type: text/html; charset=utf-8 | no-request-id | body: <a href="/v2/order">Moved Permanently</a>.
+probe PUT     /v2/order/                                    -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe PATCH   /v2/order/                                    -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe DELETE  /v2/order/                                    -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe HEAD    /v2/order/                                    -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe POST    /v2/order                                     -> 307 | Location: /v2/order/ | no-request-id
+probe POST    /v2/order/x                                   -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe OPTIONS /v2/order/                                    -> 204 | Access-Control-Allow-Origin: * | Access-Control-Allow-Credentials: true | Access-Control-Allow-Methods: GET,POST,PUT,PATCH,DELETE,OPTIONS | Access-Control-Allow-Headers: Origin,Content-Type,Authorization | Access-Control-Max-Age: 43200 | request-id: generated
+cors  POST    /v2/order/                                    -> 204 | X-Route: POST /v2/order/{$} | Access-Control-Allow-Origin: * | Access-Control-Allow-Credentials: true | Access-Control-Expose-Headers: Content-Length | request-id: generated
+probe POST    /v2/order/7                                   -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe PUT     /v2/order/7                                   -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe HEAD    /v2/order/7                                   -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe GET     /v2/order/7/                                  -> 301 | Location: /v2/order/7 | Content-Type: text/html; charset=utf-8 | no-request-id | body: <a href="/v2/order/7">Moved Permanently</a>.
+probe OPTIONS /v2/order/7                                   -> 204 | Access-Control-Allow-Origin: * | Access-Control-Allow-Credentials: true | Access-Control-Allow-Methods: GET,POST,PUT,PATCH,DELETE,OPTIONS | Access-Control-Allow-Headers: Origin,Content-Type,Authorization | Access-Control-Max-Age: 43200 | request-id: generated
+cors  GET     /v2/order/7                                   -> 204 | X-Route: GET /v2/order/{id} | Access-Control-Allow-Origin: * | Access-Control-Allow-Credentials: true | Access-Control-Expose-Headers: Content-Length | request-id: generated
+probe GET     /v2/order/offline                             -> 204 | X-Route: GET /v2/order/{id} | request-id: generated
+probe PUT     /v2/order/offline                             -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe PATCH   /v2/order/offline                             -> 204 | X-Route: PATCH /v2/order/{id} | request-id: generated
+probe DELETE  /v2/order/offline                             -> 204 | X-Route: DELETE /v2/order/{id} | request-id: generated
+probe HEAD    /v2/order/offline                             -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe POST    /v2/order/offline/                            -> 307 | Location: /v2/order/offline | no-request-id
+probe OPTIONS /v2/order/offline                             -> 204 | Access-Control-Allow-Origin: * | Access-Control-Allow-Credentials: true | Access-Control-Allow-Methods: GET,POST,PUT,PATCH,DELETE,OPTIONS | Access-Control-Allow-Headers: Origin,Content-Type,Authorization | Access-Control-Max-Age: 43200 | request-id: generated
+cors  POST    /v2/order/offline                             -> 204 | X-Route: POST /v2/order/offline | Access-Control-Allow-Origin: * | Access-Control-Allow-Credentials: true | Access-Control-Expose-Headers: Content-Length | request-id: generated
+probe GET     /v2/order/update_token                        -> 204 | X-Route: GET /v2/order/{id} | request-id: generated
+probe PUT     /v2/order/update_token                        -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe PATCH   /v2/order/update_token                        -> 204 | X-Route: PATCH /v2/order/{id} | request-id: generated
+probe DELETE  /v2/order/update_token                        -> 204 | X-Route: DELETE /v2/order/{id} | request-id: generated
+probe HEAD    /v2/order/update_token                        -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe POST    /v2/order/update_token/                       -> 307 | Location: /v2/order/update_token | no-request-id
+probe OPTIONS /v2/order/update_token                        -> 204 | Access-Control-Allow-Origin: * | Access-Control-Allow-Credentials: true | Access-Control-Allow-Methods: GET,POST,PUT,PATCH,DELETE,OPTIONS | Access-Control-Allow-Headers: Origin,Content-Type,Authorization | Access-Control-Max-Age: 43200 | request-id: generated
+cors  POST    /v2/order/update_token                        -> 204 | X-Route: POST /v2/order/update_token | Access-Control-Allow-Origin: * | Access-Control-Allow-Credentials: true | Access-Control-Expose-Headers: Content-Length | request-id: generated
+probe POST    /v2/orders                                    -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe PUT     /v2/orders                                    -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe PATCH   /v2/orders                                    -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe DELETE  /v2/orders                                    -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe HEAD    /v2/orders                                    -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe GET     /v2/orders/                                   -> 301 | Location: /v2/orders | Content-Type: text/html; charset=utf-8 | no-request-id | body: <a href="/v2/orders">Moved Permanently</a>.
+probe OPTIONS /v2/orders                                    -> 204 | Access-Control-Allow-Origin: * | Access-Control-Allow-Credentials: true | Access-Control-Allow-Methods: GET,POST,PUT,PATCH,DELETE,OPTIONS | Access-Control-Allow-Headers: Origin,Content-Type,Authorization | Access-Control-Max-Age: 43200 | request-id: generated
+cors  GET     /v2/orders                                    -> 204 | X-Route: GET /v2/orders | Access-Control-Allow-Origin: * | Access-Control-Allow-Credentials: true | Access-Control-Expose-Headers: Content-Length | request-id: generated
+probe GET     /v2/payment/                                  -> 301 | Location: /v2/payment | Content-Type: text/html; charset=utf-8 | no-request-id | body: <a href="/v2/payment">Moved Permanently</a>.
+probe POST    /v2/payment/                                  -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe PUT     /v2/payment/                                  -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe DELETE  /v2/payment/                                  -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe HEAD    /v2/payment/                                  -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe PATCH   /v2/payment                                   -> 307 | Location: /v2/payment/ | no-request-id
+probe PATCH   /v2/payment/x                                 -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe OPTIONS /v2/payment/                                  -> 204 | Access-Control-Allow-Origin: * | Access-Control-Allow-Credentials: true | Access-Control-Allow-Methods: GET,POST,PUT,PATCH,DELETE,OPTIONS | Access-Control-Allow-Headers: Origin,Content-Type,Authorization | Access-Control-Max-Age: 43200 | request-id: generated
+cors  PATCH   /v2/payment/                                  -> 204 | X-Route: PATCH /v2/payment/{$} | Access-Control-Allow-Origin: * | Access-Control-Allow-Credentials: true | Access-Control-Expose-Headers: Content-Length | request-id: generated
+probe POST    /v2/payment/7                                 -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe PUT     /v2/payment/7                                 -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe PATCH   /v2/payment/7                                 -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe HEAD    /v2/payment/7                                 -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe GET     /v2/payment/7/                                -> 301 | Location: /v2/payment/7 | Content-Type: text/html; charset=utf-8 | no-request-id | body: <a href="/v2/payment/7">Moved Permanently</a>.
+probe OPTIONS /v2/payment/7                                 -> 204 | Access-Control-Allow-Origin: * | Access-Control-Allow-Credentials: true | Access-Control-Allow-Methods: GET,POST,PUT,PATCH,DELETE,OPTIONS | Access-Control-Allow-Headers: Origin,Content-Type,Authorization | Access-Control-Max-Age: 43200 | request-id: generated
+cors  GET     /v2/payment/7                                 -> 204 | X-Route: GET /v2/payment/{id} | Access-Control-Allow-Origin: * | Access-Control-Allow-Credentials: true | Access-Control-Expose-Headers: Content-Length | request-id: generated
+probe POST    /v2/payments                                  -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe PUT     /v2/payments                                  -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe PATCH   /v2/payments                                  -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe DELETE  /v2/payments                                  -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe HEAD    /v2/payments                                  -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe GET     /v2/payments/                                 -> 301 | Location: /v2/payments | Content-Type: text/html; charset=utf-8 | no-request-id | body: <a href="/v2/payments">Moved Permanently</a>.
+probe OPTIONS /v2/payments                                  -> 204 | Access-Control-Allow-Origin: * | Access-Control-Allow-Credentials: true | Access-Control-Allow-Methods: GET,POST,PUT,PATCH,DELETE,OPTIONS | Access-Control-Allow-Headers: Origin,Content-Type,Authorization | Access-Control-Max-Age: 43200 | request-id: generated
+cors  GET     /v2/payments                                  -> 204 | X-Route: GET /v2/payments | Access-Control-Allow-Origin: * | Access-Control-Allow-Credentials: true | Access-Control-Expose-Headers: Content-Length | request-id: generated
+probe POST    /v2/pricing/monthly/kc-1                      -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe PUT     /v2/pricing/monthly/kc-1                      -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe PATCH   /v2/pricing/monthly/kc-1                      -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe DELETE  /v2/pricing/monthly/kc-1                      -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe HEAD    /v2/pricing/monthly/kc-1                      -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe GET     /v2/pricing/monthly/kc-1/                     -> 301 | Location: /v2/pricing/monthly/kc-1 | Content-Type: text/html; charset=utf-8 | no-request-id | body: <a href="/v2/pricing/monthly/kc-1">Moved Permanently</a>.
+probe OPTIONS /v2/pricing/monthly/kc-1                      -> 204 | Access-Control-Allow-Origin: * | Access-Control-Allow-Credentials: true | Access-Control-Allow-Methods: GET,POST,PUT,PATCH,DELETE,OPTIONS | Access-Control-Allow-Headers: Origin,Content-Type,Authorization | Access-Control-Max-Age: 43200 | request-id: generated
+cors  GET     /v2/pricing/monthly/kc-1                      -> 204 | X-Route: GET /v2/pricing/monthly/{keycloak_id} | Access-Control-Allow-Origin: * | Access-Control-Allow-Credentials: true | Access-Control-Expose-Headers: Content-Length | request-id: generated
+probe PUT     /v2/special/                                  -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe PATCH   /v2/special/                                  -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe DELETE  /v2/special/                                  -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe HEAD    /v2/special/                                  -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe GET     /v2/special                                   -> 301 | Location: /v2/special/ | Content-Type: text/html; charset=utf-8 | no-request-id | body: <a href="/v2/special/">Moved Permanently</a>.
+probe GET     /v2/special/x                                 -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe OPTIONS /v2/special/                                  -> 204 | Access-Control-Allow-Origin: * | Access-Control-Allow-Credentials: true | Access-Control-Allow-Methods: GET,POST,PUT,PATCH,DELETE,OPTIONS | Access-Control-Allow-Headers: Origin,Content-Type,Authorization | Access-Control-Max-Age: 43200 | request-id: generated
+cors  GET     /v2/special/                                  -> 204 | X-Route: GET /v2/special/{$} | Access-Control-Allow-Origin: * | Access-Control-Allow-Credentials: true | Access-Control-Expose-Headers: Content-Length | request-id: generated
+probe GET     /v2/special/7                                 -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe POST    /v2/special/7                                 -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe PUT     /v2/special/7                                 -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe PATCH   /v2/special/7                                 -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe HEAD    /v2/special/7                                 -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe DELETE  /v2/special/7/                                -> 307 | Location: /v2/special/7 | no-request-id
+probe OPTIONS /v2/special/7                                 -> 204 | Access-Control-Allow-Origin: * | Access-Control-Allow-Credentials: true | Access-Control-Allow-Methods: GET,POST,PUT,PATCH,DELETE,OPTIONS | Access-Control-Allow-Headers: Origin,Content-Type,Authorization | Access-Control-Max-Age: 43200 | request-id: generated
+cors  DELETE  /v2/special/7                                 -> 204 | X-Route: DELETE /v2/special/{id} | Access-Control-Allow-Origin: * | Access-Control-Allow-Credentials: true | Access-Control-Expose-Headers: Content-Length | request-id: generated
+probe GET     /v2/special/delete/kc-1                       -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe POST    /v2/special/delete/kc-1                       -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe PUT     /v2/special/delete/kc-1                       -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe PATCH   /v2/special/delete/kc-1                       -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe HEAD    /v2/special/delete/kc-1                       -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe DELETE  /v2/special/delete/kc-1/                      -> 307 | Location: /v2/special/delete/kc-1 | no-request-id
+probe OPTIONS /v2/special/delete/kc-1                       -> 204 | Access-Control-Allow-Origin: * | Access-Control-Allow-Credentials: true | Access-Control-Allow-Methods: GET,POST,PUT,PATCH,DELETE,OPTIONS | Access-Control-Allow-Headers: Origin,Content-Type,Authorization | Access-Control-Max-Age: 43200 | request-id: generated
+cors  DELETE  /v2/special/delete/kc-1                       -> 204 | X-Route: DELETE /v2/special/delete/{keycloak_id} | Access-Control-Allow-Origin: * | Access-Control-Allow-Credentials: true | Access-Control-Expose-Headers: Content-Length | request-id: generated
+probe POST    /v2/special/email/a@example.org               -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe PUT     /v2/special/email/a@example.org               -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe PATCH   /v2/special/email/a@example.org               -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe DELETE  /v2/special/email/a@example.org               -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe HEAD    /v2/special/email/a@example.org               -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe GET     /v2/special/email/a@example.org/              -> 301 | Location: /v2/special/email/a@example.org | Content-Type: text/html; charset=utf-8 | no-request-id | body: <a href="/v2/special/email/a@example.org">Moved Permanently</a>.
+probe OPTIONS /v2/special/email/a@example.org               -> 204 | Access-Control-Allow-Origin: * | Access-Control-Allow-Credentials: true | Access-Control-Allow-Methods: GET,POST,PUT,PATCH,DELETE,OPTIONS | Access-Control-Allow-Headers: Origin,Content-Type,Authorization | Access-Control-Max-Age: 43200 | request-id: generated
+cors  GET     /v2/special/email/a@example.org               -> 204 | X-Route: GET /v2/special/email/{email} | Access-Control-Allow-Origin: * | Access-Control-Allow-Credentials: true | Access-Control-Expose-Headers: Content-Length | request-id: generated
+probe POST    /v2/special/id/7                              -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe PUT     /v2/special/id/7                              -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe PATCH   /v2/special/id/7                              -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe DELETE  /v2/special/id/7                              -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe HEAD    /v2/special/id/7                              -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe GET     /v2/special/id/7/                             -> 301 | Location: /v2/special/id/7 | Content-Type: text/html; charset=utf-8 | no-request-id | body: <a href="/v2/special/id/7">Moved Permanently</a>.
+probe OPTIONS /v2/special/id/7                              -> 204 | Access-Control-Allow-Origin: * | Access-Control-Allow-Credentials: true | Access-Control-Allow-Methods: GET,POST,PUT,PATCH,DELETE,OPTIONS | Access-Control-Allow-Headers: Origin,Content-Type,Authorization | Access-Control-Max-Age: 43200 | request-id: generated
+cors  GET     /v2/special/id/7                              -> 204 | X-Route: GET /v2/special/id/{id} | Access-Control-Allow-Origin: * | Access-Control-Allow-Credentials: true | Access-Control-Expose-Headers: Content-Length | request-id: generated
+probe POST    /v2/special/keycloak_id/kc-1                  -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe PUT     /v2/special/keycloak_id/kc-1                  -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe PATCH   /v2/special/keycloak_id/kc-1                  -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe DELETE  /v2/special/keycloak_id/kc-1                  -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe HEAD    /v2/special/keycloak_id/kc-1                  -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe GET     /v2/special/keycloak_id/kc-1/                 -> 301 | Location: /v2/special/keycloak_id/kc-1 | Content-Type: text/html; charset=utf-8 | no-request-id | body: <a href="/v2/special/keycloak_id/kc-1">Moved Permanently</a>.
+probe OPTIONS /v2/special/keycloak_id/kc-1                  -> 204 | Access-Control-Allow-Origin: * | Access-Control-Allow-Credentials: true | Access-Control-Allow-Methods: GET,POST,PUT,PATCH,DELETE,OPTIONS | Access-Control-Allow-Headers: Origin,Content-Type,Authorization | Access-Control-Max-Age: 43200 | request-id: generated
+cors  GET     /v2/special/keycloak_id/kc-1                  -> 204 | X-Route: GET /v2/special/keycloak_id/{keycloak_id} | Access-Control-Allow-Origin: * | Access-Control-Allow-Credentials: true | Access-Control-Expose-Headers: Content-Length | request-id: generated
+probe GET     /v2/special/update                            -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe PUT     /v2/special/update                            -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe PATCH   /v2/special/update                            -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe DELETE  /v2/special/update                            -> 204 | X-Route: DELETE /v2/special/{id} | request-id: generated
+probe HEAD    /v2/special/update                            -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe POST    /v2/special/update/                           -> 307 | Location: /v2/special/update | no-request-id
+probe OPTIONS /v2/special/update                            -> 204 | Access-Control-Allow-Origin: * | Access-Control-Allow-Credentials: true | Access-Control-Allow-Methods: GET,POST,PUT,PATCH,DELETE,OPTIONS | Access-Control-Allow-Headers: Origin,Content-Type,Authorization | Access-Control-Max-Age: 43200 | request-id: generated
+cors  POST    /v2/special/update                            -> 204 | X-Route: POST /v2/special/update | Access-Control-Allow-Origin: * | Access-Control-Allow-Credentials: true | Access-Control-Expose-Headers: Content-Length | request-id: generated
+probe GET     /v2/transaction/                              -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe PUT     /v2/transaction/                              -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe DELETE  /v2/transaction/                              -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe HEAD    /v2/transaction/                              -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe POST    /v2/transaction                               -> 307 | Location: /v2/transaction/ | no-request-id
+probe POST    /v2/transaction/x                             -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe OPTIONS /v2/transaction/                              -> 204 | Access-Control-Allow-Origin: * | Access-Control-Allow-Credentials: true | Access-Control-Allow-Methods: GET,POST,PUT,PATCH,DELETE,OPTIONS | Access-Control-Allow-Headers: Origin,Content-Type,Authorization | Access-Control-Max-Age: 43200 | request-id: generated
+cors  POST    /v2/transaction/                              -> 204 | X-Route: POST /v2/transaction/{$} | Access-Control-Allow-Origin: * | Access-Control-Allow-Credentials: true | Access-Control-Expose-Headers: Content-Length | request-id: generated
+probe POST    /v2/transaction/7                             -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe PUT     /v2/transaction/7                             -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe PATCH   /v2/transaction/7                             -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe DELETE  /v2/transaction/7                             -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe HEAD    /v2/transaction/7                             -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe GET     /v2/transaction/7/                            -> 301 | Location: /v2/transaction/7 | Content-Type: text/html; charset=utf-8 | no-request-id | body: <a href="/v2/transaction/7">Moved Permanently</a>.
+probe OPTIONS /v2/transaction/7                             -> 204 | Access-Control-Allow-Origin: * | Access-Control-Allow-Credentials: true | Access-Control-Allow-Methods: GET,POST,PUT,PATCH,DELETE,OPTIONS | Access-Control-Allow-Headers: Origin,Content-Type,Authorization | Access-Control-Max-Age: 43200 | request-id: generated
+cors  GET     /v2/transaction/7                             -> 204 | X-Route: GET /v2/transaction/{id} | Access-Control-Allow-Origin: * | Access-Control-Allow-Credentials: true | Access-Control-Expose-Headers: Content-Length | request-id: generated
+probe GET     /v2/transaction/new_token                     -> 204 | X-Route: GET /v2/transaction/{id} | request-id: generated
+probe PUT     /v2/transaction/new_token                     -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe PATCH   /v2/transaction/new_token                     -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe DELETE  /v2/transaction/new_token                     -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe HEAD    /v2/transaction/new_token                     -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe POST    /v2/transaction/new_token/                    -> 307 | Location: /v2/transaction/new_token | no-request-id
+probe OPTIONS /v2/transaction/new_token                     -> 204 | Access-Control-Allow-Origin: * | Access-Control-Allow-Credentials: true | Access-Control-Allow-Methods: GET,POST,PUT,PATCH,DELETE,OPTIONS | Access-Control-Allow-Headers: Origin,Content-Type,Authorization | Access-Control-Max-Age: 43200 | request-id: generated
+cors  POST    /v2/transaction/new_token                     -> 204 | X-Route: POST /v2/transaction/new_token | Access-Control-Allow-Origin: * | Access-Control-Allow-Credentials: true | Access-Control-Expose-Headers: Content-Length | request-id: generated
+probe GET     /v2/transaction/new_token_no_cvv              -> 204 | X-Route: GET /v2/transaction/{id} | request-id: generated
+probe PUT     /v2/transaction/new_token_no_cvv              -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe PATCH   /v2/transaction/new_token_no_cvv              -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe DELETE  /v2/transaction/new_token_no_cvv              -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe HEAD    /v2/transaction/new_token_no_cvv              -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe POST    /v2/transaction/new_token_no_cvv/             -> 307 | Location: /v2/transaction/new_token_no_cvv | no-request-id
+probe OPTIONS /v2/transaction/new_token_no_cvv              -> 204 | Access-Control-Allow-Origin: * | Access-Control-Allow-Credentials: true | Access-Control-Allow-Methods: GET,POST,PUT,PATCH,DELETE,OPTIONS | Access-Control-Allow-Headers: Origin,Content-Type,Authorization | Access-Control-Max-Age: 43200 | request-id: generated
+cors  POST    /v2/transaction/new_token_no_cvv              -> 204 | X-Route: POST /v2/transaction/new_token_no_cvv | Access-Control-Allow-Origin: * | Access-Control-Allow-Credentials: true | Access-Control-Expose-Headers: Content-Length | request-id: generated
+full  GET     /                                             -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+full  GET     /nope                                         -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+full  POST    /nope                                         -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+full  GET     /v2                                           -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+full  GET     /v2/                                          -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+full  GET     /V2/orders                                    -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+full  GET     /v2//orders                                   -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+full  GET     /v2/orders/../accounts                        -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+full  GET     /v2/order/                                    -> 301 | Location: /v2/order | Content-Type: text/html; charset=utf-8 | no-request-id | body: <a href="/v2/order">Moved Permanently</a>.
+full  GET     /v2/order/7/x                                 -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+full  GET     /v2/special/id/                               -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+full  GET     /status/                                      -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+full  GET     /nope                                         -> 401 | WWW-Authenticate: Bearer realm="main" | Access-Control-Allow-Origin: * | Access-Control-Allow-Credentials: true | Access-Control-Expose-Headers: Content-Length | request-id: generated
+full  OPTIONS /nope                                         -> 204 | Access-Control-Allow-Origin: * | Access-Control-Allow-Credentials: true | Access-Control-Allow-Methods: GET,POST,PUT,PATCH,DELETE,OPTIONS | Access-Control-Allow-Headers: Origin,Content-Type,Authorization | Access-Control-Max-Age: 43200 | request-id: generated
+full  GET     /v2/orders                                    -> 401 | WWW-Authenticate: Bearer realm="main", error="invalid_token" error_description="snapshot: token rejected" | request-id: generated
+full  GET     /v2/orders                                    -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+full  GET     /v2/orders                                    -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+full  GET     /v2/orders                                    -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: echoed

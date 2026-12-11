@@ -1,0 +1,848 @@
+repo.ManualDiscountReq json [application/json] 
+  err: EOF
+  value: {"id":null,"keycloak_id":"","start_date":"0001-01-01T00:00:00Z","end_date":"0001-01-01T00:00:00Z","type":"","properties":null,"note":null}
+
+repo.ManualDiscountReq json [application/json] {}
+  err: Key: 'ManualDiscountReq.KeycloakID' Error:Field validation for 'KeycloakID' failed on the 'required' tag\nKey: 'ManualDiscountReq.StartDate' Error:Field validation for 'StartDate' failed on the 'required' tag\nKey: 'ManualDiscountReq.EndDate' Error:Field validation for 'EndDate' failed on the 'required' tag\nKey: 'ManualDiscountReq.Type' Error:Field validation for 'Type' failed on the 'required' tag
+  value: {"id":null,"keycloak_id":"","start_date":"0001-01-01T00:00:00Z","end_date":"0001-01-01T00:00:00Z","type":"","properties":null,"note":null}
+
+repo.ManualDiscountReq json [application/json] null
+  err: Key: 'ManualDiscountReq.KeycloakID' Error:Field validation for 'KeycloakID' failed on the 'required' tag\nKey: 'ManualDiscountReq.StartDate' Error:Field validation for 'StartDate' failed on the 'required' tag\nKey: 'ManualDiscountReq.EndDate' Error:Field validation for 'EndDate' failed on the 'required' tag\nKey: 'ManualDiscountReq.Type' Error:Field validation for 'Type' failed on the 'required' tag
+  value: {"id":null,"keycloak_id":"","start_date":"0001-01-01T00:00:00Z","end_date":"0001-01-01T00:00:00Z","type":"","properties":null,"note":null}
+
+repo.ManualDiscountReq json [application/json] []
+  err: json: cannot unmarshal array into Go value of type repo.ManualDiscountReq
+  value: {"id":null,"keycloak_id":"","start_date":"0001-01-01T00:00:00Z","end_date":"0001-01-01T00:00:00Z","type":"","properties":null,"note":null}
+
+repo.ManualDiscountReq json [application/json] {
+  err: unexpected EOF
+  value: {"id":null,"keycloak_id":"","start_date":"0001-01-01T00:00:00Z","end_date":"0001-01-01T00:00:00Z","type":"","properties":null,"note":null}
+
+repo.ManualDiscountReq json [application/json] {"unknown_field":1}
+  err: Key: 'ManualDiscountReq.KeycloakID' Error:Field validation for 'KeycloakID' failed on the 'required' tag\nKey: 'ManualDiscountReq.StartDate' Error:Field validation for 'StartDate' failed on the 'required' tag\nKey: 'ManualDiscountReq.EndDate' Error:Field validation for 'EndDate' failed on the 'required' tag\nKey: 'ManualDiscountReq.Type' Error:Field validation for 'Type' failed on the 'required' tag
+  value: {"id":null,"keycloak_id":"","start_date":"0001-01-01T00:00:00Z","end_date":"0001-01-01T00:00:00Z","type":"","properties":null,"note":null}
+
+repo.ManualDiscountReq json [application/json] {"end_date":"2026-01-02T03:04:05Z","keycloak_id":"x","start_date":"2026-01-02T03:04:05Z","type":"x"}
+  err: <nil>
+  value: {"id":null,"keycloak_id":"x","start_date":"2026-01-02T03:04:05Z","end_date":"2026-01-02T03:04:05Z","type":"x","properties":null,"note":null}
+
+repo.ManualDiscountReq json [application/json] "a string"
+  err: json: cannot unmarshal string into Go value of type repo.ManualDiscountReq
+  value: {"id":null,"keycloak_id":"","start_date":"0001-01-01T00:00:00Z","end_date":"0001-01-01T00:00:00Z","type":"","properties":null,"note":null}
+
+repo.ManualDiscountReq json [application/json] {"end_date":"2026-01-02T03:04:05Z","start_date":"2026-01-02T03:04:05Z","type":"x"}
+  err: Key: 'ManualDiscountReq.KeycloakID' Error:Field validation for 'KeycloakID' failed on the 'required' tag
+  value: {"id":null,"keycloak_id":"","start_date":"2026-01-02T03:04:05Z","end_date":"2026-01-02T03:04:05Z","type":"x","properties":null,"note":null}
+
+repo.ManualDiscountReq json [application/json] {"end_date":"2026-01-02T03:04:05Z","keycloak_id":"","start_date":"2026-01-02T03:04:05Z","type":"x"}
+  err: Key: 'ManualDiscountReq.KeycloakID' Error:Field validation for 'KeycloakID' failed on the 'required' tag
+  value: {"id":null,"keycloak_id":"","start_date":"2026-01-02T03:04:05Z","end_date":"2026-01-02T03:04:05Z","type":"x","properties":null,"note":null}
+
+repo.ManualDiscountReq json [application/json] {"end_date":"2026-01-02T03:04:05Z","keycloak_id":[1],"start_date":"2026-01-02T03:04:05Z","type":"x"}
+  err: json: cannot unmarshal array into Go struct field ManualDiscountReq.keycloak_id of type string
+  value: {"id":null,"keycloak_id":"","start_date":"2026-01-02T03:04:05Z","end_date":"2026-01-02T03:04:05Z","type":"x","properties":null,"note":null}
+
+repo.ManualDiscountReq json [application/json] {"end_date":"2026-01-02T03:04:05Z","keycloak_id":"x","type":"x"}
+  err: Key: 'ManualDiscountReq.StartDate' Error:Field validation for 'StartDate' failed on the 'required' tag
+  value: {"id":null,"keycloak_id":"x","start_date":"0001-01-01T00:00:00Z","end_date":"2026-01-02T03:04:05Z","type":"x","properties":null,"note":null}
+
+repo.ManualDiscountReq json [application/json] {"end_date":"2026-01-02T03:04:05Z","keycloak_id":"x","start_date":"0001-01-01T00:00:00Z","type":"x"}
+  err: Key: 'ManualDiscountReq.StartDate' Error:Field validation for 'StartDate' failed on the 'required' tag
+  value: {"id":null,"keycloak_id":"x","start_date":"0001-01-01T00:00:00Z","end_date":"2026-01-02T03:04:05Z","type":"x","properties":null,"note":null}
+
+repo.ManualDiscountReq json [application/json] {"end_date":"2026-01-02T03:04:05Z","keycloak_id":"x","start_date":[1],"type":"x"}
+  err: json: cannot unmarshal array into Go struct field ManualDiscountReq.start_date of type time.Time
+  value: {"id":null,"keycloak_id":"x","start_date":"0001-01-01T00:00:00Z","end_date":"2026-01-02T03:04:05Z","type":"x","properties":null,"note":null}
+
+repo.ManualDiscountReq json [application/json] {"keycloak_id":"x","start_date":"2026-01-02T03:04:05Z","type":"x"}
+  err: Key: 'ManualDiscountReq.EndDate' Error:Field validation for 'EndDate' failed on the 'required' tag
+  value: {"id":null,"keycloak_id":"x","start_date":"2026-01-02T03:04:05Z","end_date":"0001-01-01T00:00:00Z","type":"x","properties":null,"note":null}
+
+repo.ManualDiscountReq json [application/json] {"end_date":"0001-01-01T00:00:00Z","keycloak_id":"x","start_date":"2026-01-02T03:04:05Z","type":"x"}
+  err: Key: 'ManualDiscountReq.EndDate' Error:Field validation for 'EndDate' failed on the 'required' tag
+  value: {"id":null,"keycloak_id":"x","start_date":"2026-01-02T03:04:05Z","end_date":"0001-01-01T00:00:00Z","type":"x","properties":null,"note":null}
+
+repo.ManualDiscountReq json [application/json] {"end_date":[1],"keycloak_id":"x","start_date":"2026-01-02T03:04:05Z","type":"x"}
+  err: json: cannot unmarshal array into Go struct field ManualDiscountReq.end_date of type time.Time
+  value: {"id":null,"keycloak_id":"x","start_date":"2026-01-02T03:04:05Z","end_date":"0001-01-01T00:00:00Z","type":"x","properties":null,"note":null}
+
+repo.ManualDiscountReq json [application/json] {"end_date":"2026-01-02T03:04:05Z","keycloak_id":"x","start_date":"2026-01-02T03:04:05Z"}
+  err: Key: 'ManualDiscountReq.Type' Error:Field validation for 'Type' failed on the 'required' tag
+  value: {"id":null,"keycloak_id":"x","start_date":"2026-01-02T03:04:05Z","end_date":"2026-01-02T03:04:05Z","type":"","properties":null,"note":null}
+
+repo.ManualDiscountReq json [application/json] {"end_date":"2026-01-02T03:04:05Z","keycloak_id":"x","start_date":"2026-01-02T03:04:05Z","type":""}
+  err: Key: 'ManualDiscountReq.Type' Error:Field validation for 'Type' failed on the 'required' tag
+  value: {"id":null,"keycloak_id":"x","start_date":"2026-01-02T03:04:05Z","end_date":"2026-01-02T03:04:05Z","type":"","properties":null,"note":null}
+
+repo.ManualDiscountReq json [application/json] {"end_date":"2026-01-02T03:04:05Z","keycloak_id":"x","start_date":"2026-01-02T03:04:05Z","type":[1]}
+  err: json: cannot unmarshal array into Go struct field ManualDiscountReq.type of type string
+  value: {"id":null,"keycloak_id":"x","start_date":"2026-01-02T03:04:05Z","end_date":"2026-01-02T03:04:05Z","type":"","properties":null,"note":null}
+
+repo.RequestOrder json [application/json] 
+  err: EOF
+  value: {"FirstName":null,"LastName":null,"Email":null,"Phone":null,"Street":null,"City":null,"State":null,"Postcode":null,"Country":null,"UserKey":null,"Amount":null,"Currency":null,"Reference":null,"Type":null,"ProductType":null,"SKU":null,"RecurringFreq":null,"Installements":null,"Organization":null,"OrderLanguage":null,"Quantity":null,"AmountItem":null,"TerminalId":null,"SuccessURL":null,"ErrorURL":null,"CancelURL":null,"PaymentType":null,"PaymentStatus":null,"PaymentMethod":null,"Receipt":null,"ExtraInfo":null,"OfflinePaymentStatus":null,"Properties":null,"ValidationMessage":null,"RejectionMessage":null}
+
+repo.RequestOrder json [application/json] {}
+  err: <nil>
+  value: {"FirstName":null,"LastName":null,"Email":null,"Phone":null,"Street":null,"City":null,"State":null,"Postcode":null,"Country":null,"UserKey":null,"Amount":null,"Currency":null,"Reference":null,"Type":null,"ProductType":null,"SKU":null,"RecurringFreq":null,"Installements":null,"Organization":null,"OrderLanguage":null,"Quantity":null,"AmountItem":null,"TerminalId":null,"SuccessURL":null,"ErrorURL":null,"CancelURL":null,"PaymentType":null,"PaymentStatus":null,"PaymentMethod":null,"Receipt":null,"ExtraInfo":null,"OfflinePaymentStatus":null,"Properties":null,"ValidationMessage":null,"RejectionMessage":null}
+
+repo.RequestOrder json [application/json] null
+  err: <nil>
+  value: {"FirstName":null,"LastName":null,"Email":null,"Phone":null,"Street":null,"City":null,"State":null,"Postcode":null,"Country":null,"UserKey":null,"Amount":null,"Currency":null,"Reference":null,"Type":null,"ProductType":null,"SKU":null,"RecurringFreq":null,"Installements":null,"Organization":null,"OrderLanguage":null,"Quantity":null,"AmountItem":null,"TerminalId":null,"SuccessURL":null,"ErrorURL":null,"CancelURL":null,"PaymentType":null,"PaymentStatus":null,"PaymentMethod":null,"Receipt":null,"ExtraInfo":null,"OfflinePaymentStatus":null,"Properties":null,"ValidationMessage":null,"RejectionMessage":null}
+
+repo.RequestOrder json [application/json] []
+  err: json: cannot unmarshal array into Go value of type repo.RequestOrder
+  value: {"FirstName":null,"LastName":null,"Email":null,"Phone":null,"Street":null,"City":null,"State":null,"Postcode":null,"Country":null,"UserKey":null,"Amount":null,"Currency":null,"Reference":null,"Type":null,"ProductType":null,"SKU":null,"RecurringFreq":null,"Installements":null,"Organization":null,"OrderLanguage":null,"Quantity":null,"AmountItem":null,"TerminalId":null,"SuccessURL":null,"ErrorURL":null,"CancelURL":null,"PaymentType":null,"PaymentStatus":null,"PaymentMethod":null,"Receipt":null,"ExtraInfo":null,"OfflinePaymentStatus":null,"Properties":null,"ValidationMessage":null,"RejectionMessage":null}
+
+repo.RequestOrder json [application/json] {
+  err: unexpected EOF
+  value: {"FirstName":null,"LastName":null,"Email":null,"Phone":null,"Street":null,"City":null,"State":null,"Postcode":null,"Country":null,"UserKey":null,"Amount":null,"Currency":null,"Reference":null,"Type":null,"ProductType":null,"SKU":null,"RecurringFreq":null,"Installements":null,"Organization":null,"OrderLanguage":null,"Quantity":null,"AmountItem":null,"TerminalId":null,"SuccessURL":null,"ErrorURL":null,"CancelURL":null,"PaymentType":null,"PaymentStatus":null,"PaymentMethod":null,"Receipt":null,"ExtraInfo":null,"OfflinePaymentStatus":null,"Properties":null,"ValidationMessage":null,"RejectionMessage":null}
+
+repo.RequestOrder json [application/json] {"unknown_field":1}
+  err: <nil>
+  value: {"FirstName":null,"LastName":null,"Email":null,"Phone":null,"Street":null,"City":null,"State":null,"Postcode":null,"Country":null,"UserKey":null,"Amount":null,"Currency":null,"Reference":null,"Type":null,"ProductType":null,"SKU":null,"RecurringFreq":null,"Installements":null,"Organization":null,"OrderLanguage":null,"Quantity":null,"AmountItem":null,"TerminalId":null,"SuccessURL":null,"ErrorURL":null,"CancelURL":null,"PaymentType":null,"PaymentStatus":null,"PaymentMethod":null,"Receipt":null,"ExtraInfo":null,"OfflinePaymentStatus":null,"Properties":null,"ValidationMessage":null,"RejectionMessage":null}
+
+repo.RequestOrder json [application/json] {}
+  err: <nil>
+  value: {"FirstName":null,"LastName":null,"Email":null,"Phone":null,"Street":null,"City":null,"State":null,"Postcode":null,"Country":null,"UserKey":null,"Amount":null,"Currency":null,"Reference":null,"Type":null,"ProductType":null,"SKU":null,"RecurringFreq":null,"Installements":null,"Organization":null,"OrderLanguage":null,"Quantity":null,"AmountItem":null,"TerminalId":null,"SuccessURL":null,"ErrorURL":null,"CancelURL":null,"PaymentType":null,"PaymentStatus":null,"PaymentMethod":null,"Receipt":null,"ExtraInfo":null,"OfflinePaymentStatus":null,"Properties":null,"ValidationMessage":null,"RejectionMessage":null}
+
+repo.RequestOrder json [application/json] "a string"
+  err: json: cannot unmarshal string into Go value of type repo.RequestOrder
+  value: {"FirstName":null,"LastName":null,"Email":null,"Phone":null,"Street":null,"City":null,"State":null,"Postcode":null,"Country":null,"UserKey":null,"Amount":null,"Currency":null,"Reference":null,"Type":null,"ProductType":null,"SKU":null,"RecurringFreq":null,"Installements":null,"Organization":null,"OrderLanguage":null,"Quantity":null,"AmountItem":null,"TerminalId":null,"SuccessURL":null,"ErrorURL":null,"CancelURL":null,"PaymentType":null,"PaymentStatus":null,"PaymentMethod":null,"Receipt":null,"ExtraInfo":null,"OfflinePaymentStatus":null,"Properties":null,"ValidationMessage":null,"RejectionMessage":null}
+
+repo.RequestToken json [application/json] 
+  err: EOF
+  value: {"FirstName":null,"LastName":null,"Email":null,"Phone":null,"Country":null,"UserKey":null,"Currency":null,"Reference":null,"VAT":null,"SKU":null,"Installements":null,"Organization":null,"OrderLanguage":null,"SuccessURL":null,"ErrorURL":null,"CancelURL":null}
+
+repo.RequestToken json [application/json] {}
+  err: <nil>
+  value: {"FirstName":null,"LastName":null,"Email":null,"Phone":null,"Country":null,"UserKey":null,"Currency":null,"Reference":null,"VAT":null,"SKU":null,"Installements":null,"Organization":null,"OrderLanguage":null,"SuccessURL":null,"ErrorURL":null,"CancelURL":null}
+
+repo.RequestToken json [application/json] null
+  err: <nil>
+  value: {"FirstName":null,"LastName":null,"Email":null,"Phone":null,"Country":null,"UserKey":null,"Currency":null,"Reference":null,"VAT":null,"SKU":null,"Installements":null,"Organization":null,"OrderLanguage":null,"SuccessURL":null,"ErrorURL":null,"CancelURL":null}
+
+repo.RequestToken json [application/json] []
+  err: json: cannot unmarshal array into Go value of type repo.RequestToken
+  value: {"FirstName":null,"LastName":null,"Email":null,"Phone":null,"Country":null,"UserKey":null,"Currency":null,"Reference":null,"VAT":null,"SKU":null,"Installements":null,"Organization":null,"OrderLanguage":null,"SuccessURL":null,"ErrorURL":null,"CancelURL":null}
+
+repo.RequestToken json [application/json] {
+  err: unexpected EOF
+  value: {"FirstName":null,"LastName":null,"Email":null,"Phone":null,"Country":null,"UserKey":null,"Currency":null,"Reference":null,"VAT":null,"SKU":null,"Installements":null,"Organization":null,"OrderLanguage":null,"SuccessURL":null,"ErrorURL":null,"CancelURL":null}
+
+repo.RequestToken json [application/json] {"unknown_field":1}
+  err: <nil>
+  value: {"FirstName":null,"LastName":null,"Email":null,"Phone":null,"Country":null,"UserKey":null,"Currency":null,"Reference":null,"VAT":null,"SKU":null,"Installements":null,"Organization":null,"OrderLanguage":null,"SuccessURL":null,"ErrorURL":null,"CancelURL":null}
+
+repo.RequestToken json [application/json] {}
+  err: <nil>
+  value: {"FirstName":null,"LastName":null,"Email":null,"Phone":null,"Country":null,"UserKey":null,"Currency":null,"Reference":null,"VAT":null,"SKU":null,"Installements":null,"Organization":null,"OrderLanguage":null,"SuccessURL":null,"ErrorURL":null,"CancelURL":null}
+
+repo.RequestToken json [application/json] "a string"
+  err: json: cannot unmarshal string into Go value of type repo.RequestToken
+  value: {"FirstName":null,"LastName":null,"Email":null,"Phone":null,"Country":null,"UserKey":null,"Currency":null,"Reference":null,"VAT":null,"SKU":null,"Installements":null,"Organization":null,"OrderLanguage":null,"SuccessURL":null,"ErrorURL":null,"CancelURL":null}
+
+repo.RequestPaid json [application/json] 
+  err: EOF
+  value: {"user_key":null,"transaction_id":null,"additional_details_param_x":null,"authNo":null,"confirmation_key":null,"success":null,"token":null,"error":null,"card_hebrew_name":null,"credit_card_abroad_card":null,"credit_card_brand":null,"credit_card_company_clearer":null,"credit_card_company_issuer":null,"credit_type":null,"credit_card_number":null,"credit_card_exp_date":null,"debit_code":null,"debit_currency":null,"debit_total":null,"debit_type":null,"first_payment_total":null,"fixed_payment_total":null,"j_param":null,"total_payments":null,"transaction_init_time":null,"transaction_pelecard_id":null,"transaction_update_time":null,"voucher_id":null}
+
+repo.RequestPaid json [application/json] {}
+  err: <nil>
+  value: {"user_key":null,"transaction_id":null,"additional_details_param_x":null,"authNo":null,"confirmation_key":null,"success":null,"token":null,"error":null,"card_hebrew_name":null,"credit_card_abroad_card":null,"credit_card_brand":null,"credit_card_company_clearer":null,"credit_card_company_issuer":null,"credit_type":null,"credit_card_number":null,"credit_card_exp_date":null,"debit_code":null,"debit_currency":null,"debit_total":null,"debit_type":null,"first_payment_total":null,"fixed_payment_total":null,"j_param":null,"total_payments":null,"transaction_init_time":null,"transaction_pelecard_id":null,"transaction_update_time":null,"voucher_id":null}
+
+repo.RequestPaid json [application/json] null
+  err: <nil>
+  value: {"user_key":null,"transaction_id":null,"additional_details_param_x":null,"authNo":null,"confirmation_key":null,"success":null,"token":null,"error":null,"card_hebrew_name":null,"credit_card_abroad_card":null,"credit_card_brand":null,"credit_card_company_clearer":null,"credit_card_company_issuer":null,"credit_type":null,"credit_card_number":null,"credit_card_exp_date":null,"debit_code":null,"debit_currency":null,"debit_total":null,"debit_type":null,"first_payment_total":null,"fixed_payment_total":null,"j_param":null,"total_payments":null,"transaction_init_time":null,"transaction_pelecard_id":null,"transaction_update_time":null,"voucher_id":null}
+
+repo.RequestPaid json [application/json] []
+  err: json: cannot unmarshal array into Go value of type repo.RequestPaid
+  value: {"user_key":null,"transaction_id":null,"additional_details_param_x":null,"authNo":null,"confirmation_key":null,"success":null,"token":null,"error":null,"card_hebrew_name":null,"credit_card_abroad_card":null,"credit_card_brand":null,"credit_card_company_clearer":null,"credit_card_company_issuer":null,"credit_type":null,"credit_card_number":null,"credit_card_exp_date":null,"debit_code":null,"debit_currency":null,"debit_total":null,"debit_type":null,"first_payment_total":null,"fixed_payment_total":null,"j_param":null,"total_payments":null,"transaction_init_time":null,"transaction_pelecard_id":null,"transaction_update_time":null,"voucher_id":null}
+
+repo.RequestPaid json [application/json] {
+  err: unexpected EOF
+  value: {"user_key":null,"transaction_id":null,"additional_details_param_x":null,"authNo":null,"confirmation_key":null,"success":null,"token":null,"error":null,"card_hebrew_name":null,"credit_card_abroad_card":null,"credit_card_brand":null,"credit_card_company_clearer":null,"credit_card_company_issuer":null,"credit_type":null,"credit_card_number":null,"credit_card_exp_date":null,"debit_code":null,"debit_currency":null,"debit_total":null,"debit_type":null,"first_payment_total":null,"fixed_payment_total":null,"j_param":null,"total_payments":null,"transaction_init_time":null,"transaction_pelecard_id":null,"transaction_update_time":null,"voucher_id":null}
+
+repo.RequestPaid json [application/json] {"unknown_field":1}
+  err: <nil>
+  value: {"user_key":null,"transaction_id":null,"additional_details_param_x":null,"authNo":null,"confirmation_key":null,"success":null,"token":null,"error":null,"card_hebrew_name":null,"credit_card_abroad_card":null,"credit_card_brand":null,"credit_card_company_clearer":null,"credit_card_company_issuer":null,"credit_type":null,"credit_card_number":null,"credit_card_exp_date":null,"debit_code":null,"debit_currency":null,"debit_total":null,"debit_type":null,"first_payment_total":null,"fixed_payment_total":null,"j_param":null,"total_payments":null,"transaction_init_time":null,"transaction_pelecard_id":null,"transaction_update_time":null,"voucher_id":null}
+
+repo.RequestPaid json [application/json] {}
+  err: <nil>
+  value: {"user_key":null,"transaction_id":null,"additional_details_param_x":null,"authNo":null,"confirmation_key":null,"success":null,"token":null,"error":null,"card_hebrew_name":null,"credit_card_abroad_card":null,"credit_card_brand":null,"credit_card_company_clearer":null,"credit_card_company_issuer":null,"credit_type":null,"credit_card_number":null,"credit_card_exp_date":null,"debit_code":null,"debit_currency":null,"debit_total":null,"debit_type":null,"first_payment_total":null,"fixed_payment_total":null,"j_param":null,"total_payments":null,"transaction_init_time":null,"transaction_pelecard_id":null,"transaction_update_time":null,"voucher_id":null}
+
+repo.RequestPaid json [application/json] "a string"
+  err: json: cannot unmarshal string into Go value of type repo.RequestPaid
+  value: {"user_key":null,"transaction_id":null,"additional_details_param_x":null,"authNo":null,"confirmation_key":null,"success":null,"token":null,"error":null,"card_hebrew_name":null,"credit_card_abroad_card":null,"credit_card_brand":null,"credit_card_company_clearer":null,"credit_card_company_issuer":null,"credit_type":null,"credit_card_number":null,"credit_card_exp_date":null,"debit_code":null,"debit_currency":null,"debit_total":null,"debit_type":null,"first_payment_total":null,"fixed_payment_total":null,"j_param":null,"total_payments":null,"transaction_init_time":null,"transaction_pelecard_id":null,"transaction_update_time":null,"voucher_id":null}
+
+repo.SpecialKeycloakIdUpdate json [application/json] 
+  err: EOF
+  value: {"keycloak_id":"","email":""}
+
+repo.SpecialKeycloakIdUpdate json [application/json] {}
+  err: <nil>
+  value: {"keycloak_id":"","email":""}
+
+repo.SpecialKeycloakIdUpdate json [application/json] null
+  err: <nil>
+  value: {"keycloak_id":"","email":""}
+
+repo.SpecialKeycloakIdUpdate json [application/json] []
+  err: json: cannot unmarshal array into Go value of type repo.SpecialKeycloakIdUpdate
+  value: {"keycloak_id":"","email":""}
+
+repo.SpecialKeycloakIdUpdate json [application/json] {
+  err: unexpected EOF
+  value: {"keycloak_id":"","email":""}
+
+repo.SpecialKeycloakIdUpdate json [application/json] {"unknown_field":1}
+  err: <nil>
+  value: {"keycloak_id":"","email":""}
+
+repo.SpecialKeycloakIdUpdate json [application/json] {}
+  err: <nil>
+  value: {"keycloak_id":"","email":""}
+
+repo.SpecialKeycloakIdUpdate json [application/json] "a string"
+  err: json: cannot unmarshal string into Go value of type repo.SpecialKeycloakIdUpdate
+  value: {"keycloak_id":"","email":""}
+
+repo.Special json [application/json] 
+  err: EOF
+  value: {"id":null,"keycloak_id":null,"email":null,"start_date":null,"end_date":null,"category":null,"subcategory":null,"created_at":null}
+
+repo.Special json [application/json] {}
+  err: <nil>
+  value: {"id":null,"keycloak_id":null,"email":null,"start_date":null,"end_date":null,"category":null,"subcategory":null,"created_at":null}
+
+repo.Special json [application/json] null
+  err: <nil>
+  value: {"id":null,"keycloak_id":null,"email":null,"start_date":null,"end_date":null,"category":null,"subcategory":null,"created_at":null}
+
+repo.Special json [application/json] []
+  err: json: cannot unmarshal array into Go value of type repo.Special
+  value: {"id":null,"keycloak_id":null,"email":null,"start_date":null,"end_date":null,"category":null,"subcategory":null,"created_at":null}
+
+repo.Special json [application/json] {
+  err: unexpected EOF
+  value: {"id":null,"keycloak_id":null,"email":null,"start_date":null,"end_date":null,"category":null,"subcategory":null,"created_at":null}
+
+repo.Special json [application/json] {"unknown_field":1}
+  err: <nil>
+  value: {"id":null,"keycloak_id":null,"email":null,"start_date":null,"end_date":null,"category":null,"subcategory":null,"created_at":null}
+
+repo.Special json [application/json] {}
+  err: <nil>
+  value: {"id":null,"keycloak_id":null,"email":null,"start_date":null,"end_date":null,"category":null,"subcategory":null,"created_at":null}
+
+repo.Special json [application/json] "a string"
+  err: json: cannot unmarshal string into Go value of type repo.Special
+  value: {"id":null,"keycloak_id":null,"email":null,"start_date":null,"end_date":null,"category":null,"subcategory":null,"created_at":null}
+
+api.req (orders flag) json [application/json] 
+  err: EOF
+  value: {"flag":"","month":0,"year":0}
+
+api.req (orders flag) json [application/json] {}
+  err: <nil>
+  value: {"flag":"","month":0,"year":0}
+
+api.req (orders flag) json [application/json] null
+  err: <nil>
+  value: {"flag":"","month":0,"year":0}
+
+api.req (orders flag) json [application/json] []
+  err: json: cannot unmarshal array into Go value of type api.flagRequest
+  value: {"flag":"","month":0,"year":0}
+
+api.req (orders flag) json [application/json] {
+  err: unexpected EOF
+  value: {"flag":"","month":0,"year":0}
+
+api.req (orders flag) json [application/json] {"unknown_field":1}
+  err: <nil>
+  value: {"flag":"","month":0,"year":0}
+
+api.req (orders flag) json [application/json] {}
+  err: <nil>
+  value: {"flag":"","month":0,"year":0}
+
+api.req (orders flag) json [application/json] "a string"
+  err: json: cannot unmarshal string into Go value of type api.flagRequest
+  value: {"flag":"","month":0,"year":0}
+
+repo.Account json [application/json] 
+  err: EOF
+  value: {"ID":0,"created_at":null,"updated_at":null,"deleted_at":null,"FirstName":null,"LastName":null,"Email":null,"Phone":null,"Street":null,"City":null,"State":null,"Postcode":null,"Country":null,"AccountType":null,"PaymentToken":null,"PaymentCardID":null,"PaymentCardExpMonth":null,"PaymentCardExpYear":null,"authNo":null,"UserKCID":null}
+
+repo.Account json [application/json] {}
+  err: <nil>
+  value: {"ID":0,"created_at":null,"updated_at":null,"deleted_at":null,"FirstName":null,"LastName":null,"Email":null,"Phone":null,"Street":null,"City":null,"State":null,"Postcode":null,"Country":null,"AccountType":null,"PaymentToken":null,"PaymentCardID":null,"PaymentCardExpMonth":null,"PaymentCardExpYear":null,"authNo":null,"UserKCID":null}
+
+repo.Account json [application/json] null
+  err: <nil>
+  value: {"ID":0,"created_at":null,"updated_at":null,"deleted_at":null,"FirstName":null,"LastName":null,"Email":null,"Phone":null,"Street":null,"City":null,"State":null,"Postcode":null,"Country":null,"AccountType":null,"PaymentToken":null,"PaymentCardID":null,"PaymentCardExpMonth":null,"PaymentCardExpYear":null,"authNo":null,"UserKCID":null}
+
+repo.Account json [application/json] []
+  err: json: cannot unmarshal array into Go value of type repo.Account
+  value: {"ID":0,"created_at":null,"updated_at":null,"deleted_at":null,"FirstName":null,"LastName":null,"Email":null,"Phone":null,"Street":null,"City":null,"State":null,"Postcode":null,"Country":null,"AccountType":null,"PaymentToken":null,"PaymentCardID":null,"PaymentCardExpMonth":null,"PaymentCardExpYear":null,"authNo":null,"UserKCID":null}
+
+repo.Account json [application/json] {
+  err: unexpected EOF
+  value: {"ID":0,"created_at":null,"updated_at":null,"deleted_at":null,"FirstName":null,"LastName":null,"Email":null,"Phone":null,"Street":null,"City":null,"State":null,"Postcode":null,"Country":null,"AccountType":null,"PaymentToken":null,"PaymentCardID":null,"PaymentCardExpMonth":null,"PaymentCardExpYear":null,"authNo":null,"UserKCID":null}
+
+repo.Account json [application/json] {"unknown_field":1}
+  err: <nil>
+  value: {"ID":0,"created_at":null,"updated_at":null,"deleted_at":null,"FirstName":null,"LastName":null,"Email":null,"Phone":null,"Street":null,"City":null,"State":null,"Postcode":null,"Country":null,"AccountType":null,"PaymentToken":null,"PaymentCardID":null,"PaymentCardExpMonth":null,"PaymentCardExpYear":null,"authNo":null,"UserKCID":null}
+
+repo.Account json [application/json] {}
+  err: <nil>
+  value: {"ID":0,"created_at":null,"updated_at":null,"deleted_at":null,"FirstName":null,"LastName":null,"Email":null,"Phone":null,"Street":null,"City":null,"State":null,"Postcode":null,"Country":null,"AccountType":null,"PaymentToken":null,"PaymentCardID":null,"PaymentCardExpMonth":null,"PaymentCardExpYear":null,"authNo":null,"UserKCID":null}
+
+repo.Account json [application/json] "a string"
+  err: json: cannot unmarshal string into Go value of type repo.Account
+  value: {"ID":0,"created_at":null,"updated_at":null,"deleted_at":null,"FirstName":null,"LastName":null,"Email":null,"Phone":null,"Street":null,"City":null,"State":null,"Postcode":null,"Country":null,"AccountType":null,"PaymentToken":null,"PaymentCardID":null,"PaymentCardExpMonth":null,"PaymentCardExpYear":null,"authNo":null,"UserKCID":null}
+
+repo.AccountMergeRequest json [application/json] 
+  err: EOF
+  value: {"source_keycloak_id":null,"destination_keycloak_id":null}
+
+repo.AccountMergeRequest json [application/json] {}
+  err: <nil>
+  value: {"source_keycloak_id":null,"destination_keycloak_id":null}
+
+repo.AccountMergeRequest json [application/json] null
+  err: <nil>
+  value: {"source_keycloak_id":null,"destination_keycloak_id":null}
+
+repo.AccountMergeRequest json [application/json] []
+  err: json: cannot unmarshal array into Go value of type repo.AccountMergeRequest
+  value: {"source_keycloak_id":null,"destination_keycloak_id":null}
+
+repo.AccountMergeRequest json [application/json] {
+  err: unexpected EOF
+  value: {"source_keycloak_id":null,"destination_keycloak_id":null}
+
+repo.AccountMergeRequest json [application/json] {"unknown_field":1}
+  err: <nil>
+  value: {"source_keycloak_id":null,"destination_keycloak_id":null}
+
+repo.AccountMergeRequest json [application/json] {}
+  err: <nil>
+  value: {"source_keycloak_id":null,"destination_keycloak_id":null}
+
+repo.AccountMergeRequest json [application/json] "a string"
+  err: json: cannot unmarshal string into Go value of type repo.AccountMergeRequest
+  value: {"source_keycloak_id":null,"destination_keycloak_id":null}
+
+api.checkoutNotification json [application/json] 
+  err: EOF
+  value: {"user_key":"","reference":""}
+
+api.checkoutNotification json [application/json] {}
+  err: Key: 'checkoutNotification.UserKey' Error:Field validation for 'UserKey' failed on the 'required' tag\nKey: 'checkoutNotification.Reference' Error:Field validation for 'Reference' failed on the 'required' tag
+  value: {"user_key":"","reference":""}
+
+api.checkoutNotification json [application/json] null
+  err: Key: 'checkoutNotification.UserKey' Error:Field validation for 'UserKey' failed on the 'required' tag\nKey: 'checkoutNotification.Reference' Error:Field validation for 'Reference' failed on the 'required' tag
+  value: {"user_key":"","reference":""}
+
+api.checkoutNotification json [application/json] []
+  err: json: cannot unmarshal array into Go value of type api.checkoutNotification
+  value: {"user_key":"","reference":""}
+
+api.checkoutNotification json [application/json] {
+  err: unexpected EOF
+  value: {"user_key":"","reference":""}
+
+api.checkoutNotification json [application/json] {"unknown_field":1}
+  err: Key: 'checkoutNotification.UserKey' Error:Field validation for 'UserKey' failed on the 'required' tag\nKey: 'checkoutNotification.Reference' Error:Field validation for 'Reference' failed on the 'required' tag
+  value: {"user_key":"","reference":""}
+
+api.checkoutNotification json [application/json] {"reference":"x","user_key":"x"}
+  err: <nil>
+  value: {"user_key":"x","reference":"x"}
+
+api.checkoutNotification json [application/json] "a string"
+  err: json: cannot unmarshal string into Go value of type api.checkoutNotification
+  value: {"user_key":"","reference":""}
+
+api.checkoutNotification json [application/json] {"reference":"x"}
+  err: Key: 'checkoutNotification.UserKey' Error:Field validation for 'UserKey' failed on the 'required' tag
+  value: {"user_key":"","reference":"x"}
+
+api.checkoutNotification json [application/json] {"reference":"x","user_key":""}
+  err: Key: 'checkoutNotification.UserKey' Error:Field validation for 'UserKey' failed on the 'required' tag
+  value: {"user_key":"","reference":"x"}
+
+api.checkoutNotification json [application/json] {"reference":"x","user_key":[1]}
+  err: json: cannot unmarshal array into Go struct field checkoutNotification.user_key of type string
+  value: {"user_key":"","reference":"x"}
+
+api.checkoutNotification json [application/json] {"user_key":"x"}
+  err: Key: 'checkoutNotification.Reference' Error:Field validation for 'Reference' failed on the 'required' tag
+  value: {"user_key":"x","reference":""}
+
+api.checkoutNotification json [application/json] {"reference":"","user_key":"x"}
+  err: Key: 'checkoutNotification.Reference' Error:Field validation for 'Reference' failed on the 'required' tag
+  value: {"user_key":"x","reference":""}
+
+api.checkoutNotification json [application/json] {"reference":[1],"user_key":"x"}
+  err: json: cannot unmarshal array into Go struct field checkoutNotification.reference of type string
+  value: {"user_key":"x","reference":""}
+
+api.couponCreateReq json [application/json] 
+  err: EOF
+  value: {"prefix":"","description":null,"type":"","properties":null,"redeem_from":"","redeem_until":"","benefit_start":"","benefit_end":"","benefit_months":null,"countries":null,"max_redemptions":0}
+
+api.couponCreateReq json [application/json] {}
+  err: Key: 'couponCreateReq.Prefix' Error:Field validation for 'Prefix' failed on the 'required' tag\nKey: 'couponCreateReq.Type' Error:Field validation for 'Type' failed on the 'required' tag\nKey: 'couponCreateReq.MaxRedemptions' Error:Field validation for 'MaxRedemptions' failed on the 'required' tag
+  value: {"prefix":"","description":null,"type":"","properties":null,"redeem_from":"","redeem_until":"","benefit_start":"","benefit_end":"","benefit_months":null,"countries":null,"max_redemptions":0}
+
+api.couponCreateReq json [application/json] null
+  err: Key: 'couponCreateReq.Prefix' Error:Field validation for 'Prefix' failed on the 'required' tag\nKey: 'couponCreateReq.Type' Error:Field validation for 'Type' failed on the 'required' tag\nKey: 'couponCreateReq.MaxRedemptions' Error:Field validation for 'MaxRedemptions' failed on the 'required' tag
+  value: {"prefix":"","description":null,"type":"","properties":null,"redeem_from":"","redeem_until":"","benefit_start":"","benefit_end":"","benefit_months":null,"countries":null,"max_redemptions":0}
+
+api.couponCreateReq json [application/json] []
+  err: json: cannot unmarshal array into Go value of type api.couponCreateReq
+  value: {"prefix":"","description":null,"type":"","properties":null,"redeem_from":"","redeem_until":"","benefit_start":"","benefit_end":"","benefit_months":null,"countries":null,"max_redemptions":0}
+
+api.couponCreateReq json [application/json] {
+  err: unexpected EOF
+  value: {"prefix":"","description":null,"type":"","properties":null,"redeem_from":"","redeem_until":"","benefit_start":"","benefit_end":"","benefit_months":null,"countries":null,"max_redemptions":0}
+
+api.couponCreateReq json [application/json] {"unknown_field":1}
+  err: Key: 'couponCreateReq.Prefix' Error:Field validation for 'Prefix' failed on the 'required' tag\nKey: 'couponCreateReq.Type' Error:Field validation for 'Type' failed on the 'required' tag\nKey: 'couponCreateReq.MaxRedemptions' Error:Field validation for 'MaxRedemptions' failed on the 'required' tag
+  value: {"prefix":"","description":null,"type":"","properties":null,"redeem_from":"","redeem_until":"","benefit_start":"","benefit_end":"","benefit_months":null,"countries":null,"max_redemptions":0}
+
+api.couponCreateReq json [application/json] {"max_redemptions":1,"prefix":"x","type":"x"}
+  err: <nil>
+  value: {"prefix":"x","description":null,"type":"x","properties":null,"redeem_from":"","redeem_until":"","benefit_start":"","benefit_end":"","benefit_months":null,"countries":null,"max_redemptions":1}
+
+api.couponCreateReq json [application/json] "a string"
+  err: json: cannot unmarshal string into Go value of type api.couponCreateReq
+  value: {"prefix":"","description":null,"type":"","properties":null,"redeem_from":"","redeem_until":"","benefit_start":"","benefit_end":"","benefit_months":null,"countries":null,"max_redemptions":0}
+
+api.couponCreateReq json [application/json] {"max_redemptions":1,"type":"x"}
+  err: Key: 'couponCreateReq.Prefix' Error:Field validation for 'Prefix' failed on the 'required' tag
+  value: {"prefix":"","description":null,"type":"x","properties":null,"redeem_from":"","redeem_until":"","benefit_start":"","benefit_end":"","benefit_months":null,"countries":null,"max_redemptions":1}
+
+api.couponCreateReq json [application/json] {"max_redemptions":1,"prefix":"","type":"x"}
+  err: Key: 'couponCreateReq.Prefix' Error:Field validation for 'Prefix' failed on the 'required' tag
+  value: {"prefix":"","description":null,"type":"x","properties":null,"redeem_from":"","redeem_until":"","benefit_start":"","benefit_end":"","benefit_months":null,"countries":null,"max_redemptions":1}
+
+api.couponCreateReq json [application/json] {"max_redemptions":1,"prefix":[1],"type":"x"}
+  err: json: cannot unmarshal array into Go struct field couponCreateReq.prefix of type string
+  value: {"prefix":"","description":null,"type":"x","properties":null,"redeem_from":"","redeem_until":"","benefit_start":"","benefit_end":"","benefit_months":null,"countries":null,"max_redemptions":1}
+
+api.couponCreateReq json [application/json] {"max_redemptions":1,"prefix":"x"}
+  err: Key: 'couponCreateReq.Type' Error:Field validation for 'Type' failed on the 'required' tag
+  value: {"prefix":"x","description":null,"type":"","properties":null,"redeem_from":"","redeem_until":"","benefit_start":"","benefit_end":"","benefit_months":null,"countries":null,"max_redemptions":1}
+
+api.couponCreateReq json [application/json] {"max_redemptions":1,"prefix":"x","type":""}
+  err: Key: 'couponCreateReq.Type' Error:Field validation for 'Type' failed on the 'required' tag
+  value: {"prefix":"x","description":null,"type":"","properties":null,"redeem_from":"","redeem_until":"","benefit_start":"","benefit_end":"","benefit_months":null,"countries":null,"max_redemptions":1}
+
+api.couponCreateReq json [application/json] {"max_redemptions":1,"prefix":"x","type":[1]}
+  err: json: cannot unmarshal array into Go struct field couponCreateReq.type of type string
+  value: {"prefix":"x","description":null,"type":"","properties":null,"redeem_from":"","redeem_until":"","benefit_start":"","benefit_end":"","benefit_months":null,"countries":null,"max_redemptions":1}
+
+api.couponCreateReq json [application/json] {"prefix":"x","type":"x"}
+  err: Key: 'couponCreateReq.MaxRedemptions' Error:Field validation for 'MaxRedemptions' failed on the 'required' tag
+  value: {"prefix":"x","description":null,"type":"x","properties":null,"redeem_from":"","redeem_until":"","benefit_start":"","benefit_end":"","benefit_months":null,"countries":null,"max_redemptions":0}
+
+api.couponCreateReq json [application/json] {"max_redemptions":0,"prefix":"x","type":"x"}
+  err: Key: 'couponCreateReq.MaxRedemptions' Error:Field validation for 'MaxRedemptions' failed on the 'required' tag
+  value: {"prefix":"x","description":null,"type":"x","properties":null,"redeem_from":"","redeem_until":"","benefit_start":"","benefit_end":"","benefit_months":null,"countries":null,"max_redemptions":0}
+
+api.couponCreateReq json [application/json] {"max_redemptions":[1],"prefix":"x","type":"x"}
+  err: json: cannot unmarshal array into Go struct field couponCreateReq.max_redemptions of type int
+  value: {"prefix":"x","description":null,"type":"x","properties":null,"redeem_from":"","redeem_until":"","benefit_start":"","benefit_end":"","benefit_months":null,"countries":null,"max_redemptions":0}
+
+api.couponUpdateReq json [application/json] 
+  err: EOF
+  value: {"description":null,"enabled":null,"countries":null,"redeem_until":null,"max_redemptions":null,"code":null,"type":null,"properties":null,"benefit_start":null,"benefit_end":null,"benefit_months":null}
+
+api.couponUpdateReq json [application/json] {}
+  err: <nil>
+  value: {"description":null,"enabled":null,"countries":null,"redeem_until":null,"max_redemptions":null,"code":null,"type":null,"properties":null,"benefit_start":null,"benefit_end":null,"benefit_months":null}
+
+api.couponUpdateReq json [application/json] null
+  err: <nil>
+  value: {"description":null,"enabled":null,"countries":null,"redeem_until":null,"max_redemptions":null,"code":null,"type":null,"properties":null,"benefit_start":null,"benefit_end":null,"benefit_months":null}
+
+api.couponUpdateReq json [application/json] []
+  err: json: cannot unmarshal array into Go value of type api.couponUpdateReq
+  value: {"description":null,"enabled":null,"countries":null,"redeem_until":null,"max_redemptions":null,"code":null,"type":null,"properties":null,"benefit_start":null,"benefit_end":null,"benefit_months":null}
+
+api.couponUpdateReq json [application/json] {
+  err: unexpected EOF
+  value: {"description":null,"enabled":null,"countries":null,"redeem_until":null,"max_redemptions":null,"code":null,"type":null,"properties":null,"benefit_start":null,"benefit_end":null,"benefit_months":null}
+
+api.couponUpdateReq json [application/json] {"unknown_field":1}
+  err: <nil>
+  value: {"description":null,"enabled":null,"countries":null,"redeem_until":null,"max_redemptions":null,"code":null,"type":null,"properties":null,"benefit_start":null,"benefit_end":null,"benefit_months":null}
+
+api.couponUpdateReq json [application/json] {}
+  err: <nil>
+  value: {"description":null,"enabled":null,"countries":null,"redeem_until":null,"max_redemptions":null,"code":null,"type":null,"properties":null,"benefit_start":null,"benefit_end":null,"benefit_months":null}
+
+api.couponUpdateReq json [application/json] "a string"
+  err: json: cannot unmarshal string into Go value of type api.couponUpdateReq
+  value: {"description":null,"enabled":null,"countries":null,"redeem_until":null,"max_redemptions":null,"code":null,"type":null,"properties":null,"benefit_start":null,"benefit_end":null,"benefit_months":null}
+
+api.codeBody (redeem) json [application/json] 
+  err: EOF
+  value: {"code":""}
+
+api.codeBody (redeem) json [application/json] {}
+  err: Key: 'codeBody.Code' Error:Field validation for 'Code' failed on the 'required' tag
+  value: {"code":""}
+
+api.codeBody (redeem) json [application/json] null
+  err: Key: 'codeBody.Code' Error:Field validation for 'Code' failed on the 'required' tag
+  value: {"code":""}
+
+api.codeBody (redeem) json [application/json] []
+  err: json: cannot unmarshal array into Go value of type api.codeBody
+  value: {"code":""}
+
+api.codeBody (redeem) json [application/json] {
+  err: unexpected EOF
+  value: {"code":""}
+
+api.codeBody (redeem) json [application/json] {"unknown_field":1}
+  err: Key: 'codeBody.Code' Error:Field validation for 'Code' failed on the 'required' tag
+  value: {"code":""}
+
+api.codeBody (redeem) json [application/json] {"code":"x"}
+  err: <nil>
+  value: {"code":"x"}
+
+api.codeBody (redeem) json [application/json] "a string"
+  err: json: cannot unmarshal string into Go value of type api.codeBody
+  value: {"code":""}
+
+api.codeBody (redeem) json [application/json] {}
+  err: Key: 'codeBody.Code' Error:Field validation for 'Code' failed on the 'required' tag
+  value: {"code":""}
+
+api.codeBody (redeem) json [application/json] {"code":""}
+  err: Key: 'codeBody.Code' Error:Field validation for 'Code' failed on the 'required' tag
+  value: {"code":""}
+
+api.codeBody (redeem) json [application/json] {"code":[1]}
+  err: json: cannot unmarshal array into Go struct field codeBody.code of type string
+  value: {"code":""}
+
+repo.HHRequestReq json [application/json] 
+  err: EOF
+  value: {"keycloak_id":"","type":"","requested_pct":0,"months":0,"note":null}
+
+repo.HHRequestReq json [application/json] {}
+  err: Key: 'HHRequestReq.KeycloakID' Error:Field validation for 'KeycloakID' failed on the 'required' tag\nKey: 'HHRequestReq.Type' Error:Field validation for 'Type' failed on the 'required' tag\nKey: 'HHRequestReq.RequestedPct' Error:Field validation for 'RequestedPct' failed on the 'required' tag\nKey: 'HHRequestReq.Months' Error:Field validation for 'Months' failed on the 'required' tag
+  value: {"keycloak_id":"","type":"","requested_pct":0,"months":0,"note":null}
+
+repo.HHRequestReq json [application/json] null
+  err: Key: 'HHRequestReq.KeycloakID' Error:Field validation for 'KeycloakID' failed on the 'required' tag\nKey: 'HHRequestReq.Type' Error:Field validation for 'Type' failed on the 'required' tag\nKey: 'HHRequestReq.RequestedPct' Error:Field validation for 'RequestedPct' failed on the 'required' tag\nKey: 'HHRequestReq.Months' Error:Field validation for 'Months' failed on the 'required' tag
+  value: {"keycloak_id":"","type":"","requested_pct":0,"months":0,"note":null}
+
+repo.HHRequestReq json [application/json] []
+  err: json: cannot unmarshal array into Go value of type repo.HHRequestReq
+  value: {"keycloak_id":"","type":"","requested_pct":0,"months":0,"note":null}
+
+repo.HHRequestReq json [application/json] {
+  err: unexpected EOF
+  value: {"keycloak_id":"","type":"","requested_pct":0,"months":0,"note":null}
+
+repo.HHRequestReq json [application/json] {"unknown_field":1}
+  err: Key: 'HHRequestReq.KeycloakID' Error:Field validation for 'KeycloakID' failed on the 'required' tag\nKey: 'HHRequestReq.Type' Error:Field validation for 'Type' failed on the 'required' tag\nKey: 'HHRequestReq.RequestedPct' Error:Field validation for 'RequestedPct' failed on the 'required' tag\nKey: 'HHRequestReq.Months' Error:Field validation for 'Months' failed on the 'required' tag
+  value: {"keycloak_id":"","type":"","requested_pct":0,"months":0,"note":null}
+
+repo.HHRequestReq json [application/json] {"keycloak_id":"x","months":1,"requested_pct":1,"type":"x"}
+  err: <nil>
+  value: {"keycloak_id":"x","type":"x","requested_pct":1,"months":1,"note":null}
+
+repo.HHRequestReq json [application/json] "a string"
+  err: json: cannot unmarshal string into Go value of type repo.HHRequestReq
+  value: {"keycloak_id":"","type":"","requested_pct":0,"months":0,"note":null}
+
+repo.HHRequestReq json [application/json] {"months":1,"requested_pct":1,"type":"x"}
+  err: Key: 'HHRequestReq.KeycloakID' Error:Field validation for 'KeycloakID' failed on the 'required' tag
+  value: {"keycloak_id":"","type":"x","requested_pct":1,"months":1,"note":null}
+
+repo.HHRequestReq json [application/json] {"keycloak_id":"","months":1,"requested_pct":1,"type":"x"}
+  err: Key: 'HHRequestReq.KeycloakID' Error:Field validation for 'KeycloakID' failed on the 'required' tag
+  value: {"keycloak_id":"","type":"x","requested_pct":1,"months":1,"note":null}
+
+repo.HHRequestReq json [application/json] {"keycloak_id":[1],"months":1,"requested_pct":1,"type":"x"}
+  err: json: cannot unmarshal array into Go struct field HHRequestReq.keycloak_id of type string
+  value: {"keycloak_id":"","type":"x","requested_pct":1,"months":1,"note":null}
+
+repo.HHRequestReq json [application/json] {"keycloak_id":"x","months":1,"requested_pct":1}
+  err: Key: 'HHRequestReq.Type' Error:Field validation for 'Type' failed on the 'required' tag
+  value: {"keycloak_id":"x","type":"","requested_pct":1,"months":1,"note":null}
+
+repo.HHRequestReq json [application/json] {"keycloak_id":"x","months":1,"requested_pct":1,"type":""}
+  err: Key: 'HHRequestReq.Type' Error:Field validation for 'Type' failed on the 'required' tag
+  value: {"keycloak_id":"x","type":"","requested_pct":1,"months":1,"note":null}
+
+repo.HHRequestReq json [application/json] {"keycloak_id":"x","months":1,"requested_pct":1,"type":[1]}
+  err: json: cannot unmarshal array into Go struct field HHRequestReq.type of type string
+  value: {"keycloak_id":"x","type":"","requested_pct":1,"months":1,"note":null}
+
+repo.HHRequestReq json [application/json] {"keycloak_id":"x","months":1,"type":"x"}
+  err: Key: 'HHRequestReq.RequestedPct' Error:Field validation for 'RequestedPct' failed on the 'required' tag
+  value: {"keycloak_id":"x","type":"x","requested_pct":0,"months":1,"note":null}
+
+repo.HHRequestReq json [application/json] {"keycloak_id":"x","months":1,"requested_pct":0,"type":"x"}
+  err: Key: 'HHRequestReq.RequestedPct' Error:Field validation for 'RequestedPct' failed on the 'required' tag
+  value: {"keycloak_id":"x","type":"x","requested_pct":0,"months":1,"note":null}
+
+repo.HHRequestReq json [application/json] {"keycloak_id":"x","months":1,"requested_pct":[1],"type":"x"}
+  err: json: cannot unmarshal array into Go struct field HHRequestReq.requested_pct of type int
+  value: {"keycloak_id":"x","type":"x","requested_pct":0,"months":1,"note":null}
+
+repo.HHRequestReq json [application/json] {"keycloak_id":"x","requested_pct":1,"type":"x"}
+  err: Key: 'HHRequestReq.Months' Error:Field validation for 'Months' failed on the 'required' tag
+  value: {"keycloak_id":"x","type":"x","requested_pct":1,"months":0,"note":null}
+
+repo.HHRequestReq json [application/json] {"keycloak_id":"x","months":0,"requested_pct":1,"type":"x"}
+  err: Key: 'HHRequestReq.Months' Error:Field validation for 'Months' failed on the 'required' tag
+  value: {"keycloak_id":"x","type":"x","requested_pct":1,"months":0,"note":null}
+
+repo.HHRequestReq json [application/json] {"keycloak_id":"x","months":[1],"requested_pct":1,"type":"x"}
+  err: json: cannot unmarshal array into Go struct field HHRequestReq.months of type int
+  value: {"keycloak_id":"x","type":"x","requested_pct":1,"months":0,"note":null}
+
+repo.HHRequestConclusion json [application/json] 
+  err: EOF
+  value: {"approved":false,"type":"","discount_pct":0,"months":0,"start_date":null,"note":null,"rejection_note":null}
+
+repo.HHRequestConclusion json [application/json] {}
+  err: <nil>
+  value: {"approved":false,"type":"","discount_pct":0,"months":0,"start_date":null,"note":null,"rejection_note":null}
+
+repo.HHRequestConclusion json [application/json] null
+  err: <nil>
+  value: {"approved":false,"type":"","discount_pct":0,"months":0,"start_date":null,"note":null,"rejection_note":null}
+
+repo.HHRequestConclusion json [application/json] []
+  err: json: cannot unmarshal array into Go value of type repo.HHRequestConclusion
+  value: {"approved":false,"type":"","discount_pct":0,"months":0,"start_date":null,"note":null,"rejection_note":null}
+
+repo.HHRequestConclusion json [application/json] {
+  err: unexpected EOF
+  value: {"approved":false,"type":"","discount_pct":0,"months":0,"start_date":null,"note":null,"rejection_note":null}
+
+repo.HHRequestConclusion json [application/json] {"unknown_field":1}
+  err: <nil>
+  value: {"approved":false,"type":"","discount_pct":0,"months":0,"start_date":null,"note":null,"rejection_note":null}
+
+repo.HHRequestConclusion json [application/json] {}
+  err: <nil>
+  value: {"approved":false,"type":"","discount_pct":0,"months":0,"start_date":null,"note":null,"rejection_note":null}
+
+repo.HHRequestConclusion json [application/json] "a string"
+  err: json: cannot unmarshal string into Go value of type repo.HHRequestConclusion
+  value: {"approved":false,"type":"","discount_pct":0,"months":0,"start_date":null,"note":null,"rejection_note":null}
+
+repo.Order json [application/json] 
+  err: EOF
+  value: {"ID":0,"created_at":null,"updated_at":null,"deleted_at":null,"type":null,"ProductType":null,"RecuringFreq":null,"AccountID":null,"Organization":null,"Amount":null,"Currency":null,"SKU":null,"Status":null,"OrderLanguage":null,"PaymentDate":null,"Note":null,"Flag":null,"Quantity":null,"AmountItem":null,"StartingDate":null,"card_details_id":null,"Payments":null}
+
+repo.Order json [application/json] {}
+  err: <nil>
+  value: {"ID":0,"created_at":null,"updated_at":null,"deleted_at":null,"type":null,"ProductType":null,"RecuringFreq":null,"AccountID":null,"Organization":null,"Amount":null,"Currency":null,"SKU":null,"Status":null,"OrderLanguage":null,"PaymentDate":null,"Note":null,"Flag":null,"Quantity":null,"AmountItem":null,"StartingDate":null,"card_details_id":null,"Payments":null}
+
+repo.Order json [application/json] null
+  err: <nil>
+  value: {"ID":0,"created_at":null,"updated_at":null,"deleted_at":null,"type":null,"ProductType":null,"RecuringFreq":null,"AccountID":null,"Organization":null,"Amount":null,"Currency":null,"SKU":null,"Status":null,"OrderLanguage":null,"PaymentDate":null,"Note":null,"Flag":null,"Quantity":null,"AmountItem":null,"StartingDate":null,"card_details_id":null,"Payments":null}
+
+repo.Order json [application/json] []
+  err: json: cannot unmarshal array into Go value of type repo.Order
+  value: {"ID":0,"created_at":null,"updated_at":null,"deleted_at":null,"type":null,"ProductType":null,"RecuringFreq":null,"AccountID":null,"Organization":null,"Amount":null,"Currency":null,"SKU":null,"Status":null,"OrderLanguage":null,"PaymentDate":null,"Note":null,"Flag":null,"Quantity":null,"AmountItem":null,"StartingDate":null,"card_details_id":null,"Payments":null}
+
+repo.Order json [application/json] {
+  err: unexpected EOF
+  value: {"ID":0,"created_at":null,"updated_at":null,"deleted_at":null,"type":null,"ProductType":null,"RecuringFreq":null,"AccountID":null,"Organization":null,"Amount":null,"Currency":null,"SKU":null,"Status":null,"OrderLanguage":null,"PaymentDate":null,"Note":null,"Flag":null,"Quantity":null,"AmountItem":null,"StartingDate":null,"card_details_id":null,"Payments":null}
+
+repo.Order json [application/json] {"unknown_field":1}
+  err: <nil>
+  value: {"ID":0,"created_at":null,"updated_at":null,"deleted_at":null,"type":null,"ProductType":null,"RecuringFreq":null,"AccountID":null,"Organization":null,"Amount":null,"Currency":null,"SKU":null,"Status":null,"OrderLanguage":null,"PaymentDate":null,"Note":null,"Flag":null,"Quantity":null,"AmountItem":null,"StartingDate":null,"card_details_id":null,"Payments":null}
+
+repo.Order json [application/json] {}
+  err: <nil>
+  value: {"ID":0,"created_at":null,"updated_at":null,"deleted_at":null,"type":null,"ProductType":null,"RecuringFreq":null,"AccountID":null,"Organization":null,"Amount":null,"Currency":null,"SKU":null,"Status":null,"OrderLanguage":null,"PaymentDate":null,"Note":null,"Flag":null,"Quantity":null,"AmountItem":null,"StartingDate":null,"card_details_id":null,"Payments":null}
+
+repo.Order json [application/json] "a string"
+  err: json: cannot unmarshal string into Go value of type repo.Order
+  value: {"ID":0,"created_at":null,"updated_at":null,"deleted_at":null,"type":null,"ProductType":null,"RecuringFreq":null,"AccountID":null,"Organization":null,"Amount":null,"Currency":null,"SKU":null,"Status":null,"OrderLanguage":null,"PaymentDate":null,"Note":null,"Flag":null,"Quantity":null,"AmountItem":null,"StartingDate":null,"card_details_id":null,"Payments":null}
+
+repo.OfflinePaymentRequest json [application/json] 
+  err: EOF
+  value: {"keycloak_id":null,"currency":null,"amount":0,"payment_date":null,"language":null,"payment_method":null,"note":null,"quantity":0}
+
+repo.OfflinePaymentRequest json [application/json] {}
+  err: <nil>
+  value: {"keycloak_id":null,"currency":null,"amount":0,"payment_date":null,"language":null,"payment_method":null,"note":null,"quantity":0}
+
+repo.OfflinePaymentRequest json [application/json] null
+  err: <nil>
+  value: {"keycloak_id":null,"currency":null,"amount":0,"payment_date":null,"language":null,"payment_method":null,"note":null,"quantity":0}
+
+repo.OfflinePaymentRequest json [application/json] []
+  err: json: cannot unmarshal array into Go value of type repo.OfflinePaymentRequest
+  value: {"keycloak_id":null,"currency":null,"amount":0,"payment_date":null,"language":null,"payment_method":null,"note":null,"quantity":0}
+
+repo.OfflinePaymentRequest json [application/json] {
+  err: unexpected EOF
+  value: {"keycloak_id":null,"currency":null,"amount":0,"payment_date":null,"language":null,"payment_method":null,"note":null,"quantity":0}
+
+repo.OfflinePaymentRequest json [application/json] {"unknown_field":1}
+  err: <nil>
+  value: {"keycloak_id":null,"currency":null,"amount":0,"payment_date":null,"language":null,"payment_method":null,"note":null,"quantity":0}
+
+repo.OfflinePaymentRequest json [application/json] {}
+  err: <nil>
+  value: {"keycloak_id":null,"currency":null,"amount":0,"payment_date":null,"language":null,"payment_method":null,"note":null,"quantity":0}
+
+repo.OfflinePaymentRequest json [application/json] "a string"
+  err: json: cannot unmarshal string into Go value of type repo.OfflinePaymentRequest
+  value: {"keycloak_id":null,"currency":null,"amount":0,"payment_date":null,"language":null,"payment_method":null,"note":null,"quantity":0}
+
+repo.CardDetails json [application/json] 
+  err: EOF
+  value: {"id":0,"account_id":null,"gateway_provider":null,"cc_number":null,"cc_expdate":null,"active":null,"token":null,"created_at":null,"updated_at":null,"deleted_at":null}
+
+repo.CardDetails json [application/json] {}
+  err: <nil>
+  value: {"id":0,"account_id":null,"gateway_provider":null,"cc_number":null,"cc_expdate":null,"active":null,"token":null,"created_at":null,"updated_at":null,"deleted_at":null}
+
+repo.CardDetails json [application/json] null
+  err: <nil>
+  value: {"id":0,"account_id":null,"gateway_provider":null,"cc_number":null,"cc_expdate":null,"active":null,"token":null,"created_at":null,"updated_at":null,"deleted_at":null}
+
+repo.CardDetails json [application/json] []
+  err: json: cannot unmarshal array into Go value of type repo.CardDetails
+  value: {"id":0,"account_id":null,"gateway_provider":null,"cc_number":null,"cc_expdate":null,"active":null,"token":null,"created_at":null,"updated_at":null,"deleted_at":null}
+
+repo.CardDetails json [application/json] {
+  err: unexpected EOF
+  value: {"id":0,"account_id":null,"gateway_provider":null,"cc_number":null,"cc_expdate":null,"active":null,"token":null,"created_at":null,"updated_at":null,"deleted_at":null}
+
+repo.CardDetails json [application/json] {"unknown_field":1}
+  err: <nil>
+  value: {"id":0,"account_id":null,"gateway_provider":null,"cc_number":null,"cc_expdate":null,"active":null,"token":null,"created_at":null,"updated_at":null,"deleted_at":null}
+
+repo.CardDetails json [application/json] {}
+  err: <nil>
+  value: {"id":0,"account_id":null,"gateway_provider":null,"cc_number":null,"cc_expdate":null,"active":null,"token":null,"created_at":null,"updated_at":null,"deleted_at":null}
+
+repo.CardDetails json [application/json] "a string"
+  err: json: cannot unmarshal string into Go value of type repo.CardDetails
+  value: {"id":0,"account_id":null,"gateway_provider":null,"cc_number":null,"cc_expdate":null,"active":null,"token":null,"created_at":null,"updated_at":null,"deleted_at":null}
+
+repo.OperationReq bind [application/json] 
+  err: EOF
+  response: 400 ""
+  value: {"new_email":null,"old_email":null,"new_keycloak_id":null,"old_keycloak_id":null,"type":null}
+
+repo.OperationReq bind [application/json] {}
+  err: Key: 'OperationReq.NewEmail' Error:Field validation for 'NewEmail' failed on the 'required' tag\nKey: 'OperationReq.OldEmail' Error:Field validation for 'OldEmail' failed on the 'required' tag
+  response: 400 ""
+  value: {"new_email":null,"old_email":null,"new_keycloak_id":null,"old_keycloak_id":null,"type":null}
+
+repo.OperationReq bind [application/json] null
+  err: Key: 'OperationReq.NewEmail' Error:Field validation for 'NewEmail' failed on the 'required' tag\nKey: 'OperationReq.OldEmail' Error:Field validation for 'OldEmail' failed on the 'required' tag
+  response: 400 ""
+  value: {"new_email":null,"old_email":null,"new_keycloak_id":null,"old_keycloak_id":null,"type":null}
+
+repo.OperationReq bind [application/json] []
+  err: json: cannot unmarshal array into Go value of type repo.OperationReq
+  response: 400 ""
+  value: {"new_email":null,"old_email":null,"new_keycloak_id":null,"old_keycloak_id":null,"type":null}
+
+repo.OperationReq bind [application/json] {
+  err: unexpected EOF
+  response: 400 ""
+  value: {"new_email":null,"old_email":null,"new_keycloak_id":null,"old_keycloak_id":null,"type":null}
+
+repo.OperationReq bind [application/json] {"unknown_field":1}
+  err: Key: 'OperationReq.NewEmail' Error:Field validation for 'NewEmail' failed on the 'required' tag\nKey: 'OperationReq.OldEmail' Error:Field validation for 'OldEmail' failed on the 'required' tag
+  response: 400 ""
+  value: {"new_email":null,"old_email":null,"new_keycloak_id":null,"old_keycloak_id":null,"type":null}
+
+repo.OperationReq bind [application/json] {"new_email":"x","old_email":"x"}
+  err: <nil>
+  response: 200 ""
+  value: {"new_email":"x","old_email":"x","new_keycloak_id":null,"old_keycloak_id":null,"type":null}
+
+repo.OperationReq bind [application/json] "a string"
+  err: json: cannot unmarshal string into Go value of type repo.OperationReq
+  response: 400 ""
+  value: {"new_email":null,"old_email":null,"new_keycloak_id":null,"old_keycloak_id":null,"type":null}
+
+repo.OperationReq bind [application/json] {"old_email":"x"}
+  err: Key: 'OperationReq.NewEmail' Error:Field validation for 'NewEmail' failed on the 'required' tag
+  response: 400 ""
+  value: {"new_email":null,"old_email":"x","new_keycloak_id":null,"old_keycloak_id":null,"type":null}
+
+repo.OperationReq bind [application/json] {"new_email":null,"old_email":"x"}
+  err: Key: 'OperationReq.NewEmail' Error:Field validation for 'NewEmail' failed on the 'required' tag
+  response: 400 ""
+  value: {"new_email":null,"old_email":"x","new_keycloak_id":null,"old_keycloak_id":null,"type":null}
+
+repo.OperationReq bind [application/json] {"new_email":[1],"old_email":"x"}
+  err: json: cannot unmarshal array into Go struct field OperationReq.new_email of type string
+  response: 400 ""
+  value: {"new_email":"","old_email":"x","new_keycloak_id":null,"old_keycloak_id":null,"type":null}
+
+repo.OperationReq bind [application/json] {"new_email":"x"}
+  err: Key: 'OperationReq.OldEmail' Error:Field validation for 'OldEmail' failed on the 'required' tag
+  response: 400 ""
+  value: {"new_email":"x","old_email":null,"new_keycloak_id":null,"old_keycloak_id":null,"type":null}
+
+repo.OperationReq bind [application/json] {"new_email":"x","old_email":null}
+  err: Key: 'OperationReq.OldEmail' Error:Field validation for 'OldEmail' failed on the 'required' tag
+  response: 400 ""
+  value: {"new_email":"x","old_email":null,"new_keycloak_id":null,"old_keycloak_id":null,"type":null}
+
+repo.OperationReq bind [application/json] {"new_email":"x","old_email":[1]}
+  err: json: cannot unmarshal array into Go struct field OperationReq.old_email of type string
+  response: 400 ""
+  value: {"new_email":"x","old_email":"","new_keycloak_id":null,"old_keycloak_id":null,"type":null}
+
+repo.OperationReq bind [application/x-www-form-urlencoded] type=email_update&new_email=a%40example.org&old_email=b%40example.org&new_keycloak_id=k
+  err: <nil>
+  response: 200 ""
+  value: {"new_email":"a@example.org","old_email":"b@example.org","new_keycloak_id":"k","old_keycloak_id":null,"type":"email_update"}
+
+repo.OperationReq bind [application/x-www-form-urlencoded] type=email_update&new_email=a%40example.org
+  err: Key: 'OperationReq.OldEmail' Error:Field validation for 'OldEmail' failed on the 'required' tag
+  response: 400 ""
+  value: {"new_email":"a@example.org","old_email":null,"new_keycloak_id":null,"old_keycloak_id":null,"type":"email_update"}
+
+repo.OperationReq bind [application/x-www-form-urlencoded] 
+  err: Key: 'OperationReq.NewEmail' Error:Field validation for 'NewEmail' failed on the 'required' tag\nKey: 'OperationReq.OldEmail' Error:Field validation for 'OldEmail' failed on the 'required' tag
+  response: 400 ""
+  value: {"new_email":null,"old_email":null,"new_keycloak_id":null,"old_keycloak_id":null,"type":null}
+
+repo.OperationReq bind [application/x-www-form-urlencoded] new_email=&old_email=
+  err: <nil>
+  response: 200 ""
+  value: {"new_email":"","old_email":"","new_keycloak_id":null,"old_keycloak_id":null,"type":null}
+
+repo.OperationReq bind [] {"new_email":"a","old_email":"b"}
+  err: Key: 'OperationReq.NewEmail' Error:Field validation for 'NewEmail' failed on the 'required' tag\nKey: 'OperationReq.OldEmail' Error:Field validation for 'OldEmail' failed on the 'required' tag
+  response: 400 ""
+  value: {"new_email":null,"old_email":null,"new_keycloak_id":null,"old_keycloak_id":null,"type":null}
+
+repo.OperationReq bind [text/plain] {"new_email":"a","old_email":"b"}
+  err: Key: 'OperationReq.NewEmail' Error:Field validation for 'NewEmail' failed on the 'required' tag\nKey: 'OperationReq.OldEmail' Error:Field validation for 'OldEmail' failed on the 'required' tag
+  response: 400 ""
+  value: {"new_email":null,"old_email":null,"new_keycloak_id":null,"old_keycloak_id":null,"type":null}
+
+repo.OperationReq bind [application/json; charset=utf-8] {"new_email":"a","old_email":"b"}
+  err: <nil>
+  response: 200 ""
+  value: {"new_email":"a","old_email":"b","new_keycloak_id":null,"old_keycloak_id":null,"type":null}

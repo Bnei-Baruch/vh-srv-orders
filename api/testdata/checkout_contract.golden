@@ -1,0 +1,233 @@
+{
+  "consumer": "vh-srv-orders",
+  "provider": "external_payments",
+  "interactions": [
+    {
+      "name": "checkout: recurring membership page",
+      "method": "POST",
+      "path": "/vh/token/new",
+      "body": {
+        "ApprovalNo": "",
+        "CancelURL": "http://test/cancel/ord-1/m-1",
+        "City": "",
+        "Country": "Undef",
+        "Currency": "NIS",
+        "Details": "",
+        "Email": "checkout@example.com",
+        "ErrorURL": "http://test/error/ord-1/m-1",
+        "GoodURL": "http://test/success",
+        "Installments": 1,
+        "Language": "EN",
+        "Name": "Test User",
+        "Organization": "ben2",
+        "Participants": "1",
+        "Phone": "+NA",
+        "Price": 180,
+        "Reference": "m-1",
+        "SKU": "40037",
+        "Street": "",
+        "Token": "",
+        "UserKey": "ord-1",
+        "VAT": "f"
+      }
+    },
+    {
+      "name": "checkout: one-off payment page",
+      "method": "POST",
+      "path": "/vh/emv/new",
+      "body": {
+        "ApprovalNo": "",
+        "CancelURL": "http://test/cancel/ord-2/m-2",
+        "City": "",
+        "Country": "Undef",
+        "Currency": "USD",
+        "Details": "",
+        "Email": "checkout@example.com",
+        "ErrorURL": "http://test/error/ord-2/m-2",
+        "GoodURL": "http://test/success",
+        "Installments": 1,
+        "Language": "EN",
+        "Name": "Test User",
+        "Organization": "ben2",
+        "Participants": "1",
+        "Phone": "+NA",
+        "Price": 1,
+        "Reference": "m-2",
+        "SKU": "40037",
+        "Street": "",
+        "Token": "",
+        "UserKey": "ord-2",
+        "VAT": "f"
+      },
+      "reads": [
+        "error",
+        "status",
+        "url"
+      ]
+    },
+    {
+      "name": "member: card update page",
+      "method": "POST",
+      "path": "/vh/emv/new_token",
+      "body": {
+        "CancelURL": "http://test/cancel",
+        "Country": "Undef",
+        "Currency": "USD",
+        "Email": "checkout@example.com",
+        "ErrorURL": "http://test/error",
+        "GoodURL": "http://test/success",
+        "Installments": 1,
+        "Language": "EN",
+        "Name": "Test User",
+        "Organization": "ben2",
+        "Phone": "+NA",
+        "Reference": "new_token_1",
+        "SKU": "40037",
+        "UserKey": "keycloak123",
+        "VAT": "f"
+      }
+    },
+    {
+      "name": "admin: card renewal page without CVV",
+      "method": "POST",
+      "path": "/vh/renew-card",
+      "body": {
+        "CancelURL": "http://test/cancel",
+        "Country": "Undef",
+        "Currency": "USD",
+        "Email": "checkout@example.com",
+        "ErrorURL": "http://test/error",
+        "GoodURL": "http://test/success",
+        "Installments": 1,
+        "Language": "EN",
+        "Name": "Test User",
+        "Organization": "ben2",
+        "Phone": "+NA",
+        "Reference": "new_token_by_admin_1",
+        "SKU": "40037",
+        "UserKey": "keycloak123",
+        "VAT": "f"
+      }
+    },
+    {
+      "name": "billing: renewal charge on the token terminal",
+      "method": "POST",
+      "path": "/vh/token/charge",
+      "body": {
+        "ApprovalNo": "0123456",
+        "CancelURL": "http://ec41a043fda1.ngrok.io/pelecard/cancel",
+        "City": "Tel Aviv",
+        "Country": "Undef",
+        "Currency": "NIS",
+        "Details": "Membership",
+        "Email": "checkout@example.com",
+        "ErrorURL": "http://ec41a043fda1.ngrok.io/pelecard/error",
+        "GoodURL": "http://ec41a043fda1.ngrok.io/pelecard/good",
+        "Installments": 1,
+        "Language": "EN",
+        "Name": "Test User",
+        "Organization": "ben2",
+        "Participants": "1",
+        "Phone": "+NA",
+        "Price": 180,
+        "Reference": "m-9t",
+        "SKU": "40037",
+        "Street": "1 Main St",
+        "Token": "1234567890",
+        "UserKey": "ord-7",
+        "VAT": "f"
+      },
+      "reads": [
+        "status"
+      ]
+    },
+    {
+      "name": "billing: renewal charge on the emv terminal",
+      "method": "POST",
+      "path": "/vh/emv/charge",
+      "body": {
+        "ApprovalNo": "0123456",
+        "CancelURL": "http://ec41a043fda1.ngrok.io/pelecard/cancel",
+        "City": "Tel Aviv",
+        "Country": "Undef",
+        "Currency": "NIS",
+        "Details": "Membership",
+        "Email": "checkout@example.com",
+        "ErrorURL": "http://ec41a043fda1.ngrok.io/pelecard/error",
+        "GoodURL": "http://ec41a043fda1.ngrok.io/pelecard/good",
+        "Installments": 1,
+        "Language": "EN",
+        "Name": "Test User",
+        "Organization": "ben2",
+        "Participants": "1",
+        "Phone": "+NA",
+        "Price": 180,
+        "Reference": "m-9e",
+        "SKU": "40037",
+        "Street": "1 Main St",
+        "Token": "1234567890",
+        "UserKey": "ord-7",
+        "VAT": "f"
+      },
+      "reads": [
+        "status"
+      ]
+    },
+    {
+      "name": "checkout notify: payment facts",
+      "method": "GET",
+      "path": "/vh/payment/ord-7",
+      "query": {
+        "reference": [
+          "m-9"
+        ]
+      },
+      "reads": [
+        "AdditionalDetailsParamX",
+        "CardApprovalNo",
+        "CardHebrewName",
+        "CardToken",
+        "CreditCardAbroadCard",
+        "CreditCardBrand",
+        "CreditCardCompanyClearer",
+        "CreditCardCompanyIssuer",
+        "CreditCardExpDate",
+        "CreditCardNumber",
+        "CreditType",
+        "DebitCode",
+        "DebitCurrency",
+        "DebitTotal",
+        "DebitType",
+        "FirstPaymentTotal",
+        "FixedPaymentTotal",
+        "JParam",
+        "TotalPayments",
+        "TransactionId",
+        "TransactionInitTime",
+        "TransactionPelecardId",
+        "TransactionUpdateTime",
+        "UserKey",
+        "VoucherId"
+      ]
+    },
+    {
+      "name": "billing: card replacements (muhlafim)",
+      "method": "GET",
+      "path": "/token/muhlafim",
+      "query": {
+        "EndDate": [
+          "30/11/2026 23:59"
+        ],
+        "StartDate": [
+          "01/11/2026 00:00"
+        ]
+      },
+      "reads": [
+        "ActionDescription",
+        "NewCardNumber",
+        "NewExpirationDate",
+        "Token"
+      ]
+    }
+  ]
+}

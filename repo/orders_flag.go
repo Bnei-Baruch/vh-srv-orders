@@ -154,8 +154,11 @@ func (o *OrdersDB) flagOrdersByAccountID(ctx context.Context, aid int, flag stri
 	return count, nil
 }
 
+// FlagOrder sets an order's flag, except on an order held charge_pending: its
+// charge may have gone through, and only reconcile-pending may release it.
 func (o *OrdersDB) FlagOrder(ctx context.Context, id int, flag string) error {
-	_, err := o.pool.Exec(ctx, `UPDATE orders SET "Flag" = $2 where id = $1`, id, flag)
+	_, err := o.pool.Exec(ctx, `UPDATE orders SET "Flag" = $2 WHERE id = $1 AND "Flag" IS DISTINCT FROM $3`,
+		id, flag, common.OrderFlagChargePending)
 	return err
 }
 
@@ -269,11 +272,14 @@ func (o *OrdersDB) GetOrderIDsWithPricingError(ctx context.Context) ([]uint, err
 	return orderIDs, nil
 }
 
-// ClearAllFlags clears all order flags
-// Note: We are not filtering by Flag here, so all flags will be cleared. On all orders.
-// This is intentional as all flags are billing related and should be cleared on all orders.
+// ClearAllFlags clears the billing flags of every order but those held
+// charge_pending. A held charge may have gone through: clearing it would let
+// FlagOrdersToRenew pick the order and charge it again, and reconcile-pending,
+// which looks only at held orders, would never settle its payment. A hold
+// outlives billing runs, months included, until reconcile-pending settles it.
 func (o *OrdersDB) ClearAllFlags(ctx context.Context) error {
-	_, err := o.pool.Exec(ctx, `UPDATE orders SET "Flag" = ''`)
+	_, err := o.pool.Exec(ctx, `UPDATE orders SET "Flag" = '' WHERE "Flag" IS DISTINCT FROM $1`,
+		common.OrderFlagChargePending)
 	if err != nil {
 		return fmt.Errorf("o.pool.Exec: %w", err)
 	}

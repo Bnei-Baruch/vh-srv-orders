@@ -71,6 +71,26 @@ func TestChargeResolved_StopsAfterConsecutiveCredentialFailures(t *testing.T) {
 	assert.Zero(t, count)
 }
 
+// Ten charges in a row with no known outcome stop the run too: external_payments
+// is failing every call, and going on would hold the whole month.
+func TestChargeResolved_StopsAfterConsecutiveUnknownOutcomes(t *testing.T) {
+	service, mockRepo, mockExecutor := newTestService(t)
+
+	var orders []resolvedOrder
+	for id := uint(1); id <= 15; id++ {
+		orders = append(orders, renewalOrder(id))
+	}
+	for id := uint(1); id <= 10; id++ {
+		expectUnknownCharge(mockRepo, mockExecutor, id, pelecard.TokenTerminal, nil)
+	}
+
+	count, err := chargeWithin(t, service, orders)
+
+	require.ErrorIs(t, err, ErrChargeStoppedOnUnknownOutcome)
+	assert.Contains(t, err.Error(), "5 of 15 orders left untouched")
+	assert.Zero(t, count)
+}
+
 // A credential that works for any order resets the count: nine failures, a
 // success, then nine more do not stop the run.
 func TestChargeResolved_SuccessResetsTheCredentialCount(t *testing.T) {
@@ -95,12 +115,12 @@ func TestChargeResolved_SuccessResetsTheCredentialCount(t *testing.T) {
 // Once tripped, the breaker stays tripped: an order already in flight that
 // then succeeds resets the count but must not restart a stopped run.
 func TestCredentialBreakerStaysTrippedAfterASuccess(t *testing.T) {
-	var b credentialBreaker
+	var b runBreaker
 	for range credentialStopThreshold {
-		b.record(true)
+		b.record("unauthorized")
 	}
 	require.True(t, b.tripped.Load(), "ten credential failures in a row must trip it")
 
-	b.record(false)
+	b.record("")
 	require.True(t, b.tripped.Load(), "a later success must not untrip it")
 }

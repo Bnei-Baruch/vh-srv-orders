@@ -21,6 +21,12 @@ import (
 
 const contributionCacheTTL = 30 * time.Minute
 
+// requestTimeout bounds one request to vh-srv-accounting. Without it resty
+// waits forever, and billing's pricing workers each wait on one of these
+// calls, so a hung accounting service would stall the run without an error.
+// A var so tests can shorten it.
+var requestTimeout = 30 * time.Second
+
 type AccountingService interface {
 	GetLastContributions(ctx context.Context, email string, companyID *string) (*ContributionsResult, error)
 	GetEuropeContributions(ctx context.Context, emails []string) (*EuropeContributionsResult, error)
@@ -38,6 +44,7 @@ type AccountingServiceAPI struct {
 func NewAccountingServiceAPI(tokenSource keycloak.TokenSource) *AccountingServiceAPI {
 	client := resty.New()
 	client.SetBaseURL(common.Config.AccountingServiceUrl)
+	client.SetTimeout(requestTimeout)
 	client.SetHeaders(map[string]string{
 		"Content-Type": "application/json",
 		"User-Agent":   common.ServiceName,

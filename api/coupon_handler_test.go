@@ -94,15 +94,7 @@ func TestCoupon_RevokeThenRestore(t *testing.T) {
 	got := POST(t, a, "/v2/coupon/redeem", map[string]string{"code": code}, http.StatusCreated)
 	path := fmt.Sprintf("/v2/coupon/%d/redemption/%d", couponID, int(got["data"].(map[string]interface{})["id"].(float64)))
 
-	w := httptest.NewRecorder()
-	r := httptest.NewRequest("POST", path+"/restore", nil)
-	ctx := context.WithValue(r.Context(), common.CtxAuthClaims, &middleware.IDTokenClaims{
-		Sub:         USER_KEY,
-		RealmAccess: middleware.Roles{Roles: []string{"some-role"}},
-	})
-	a.gEngine.ServeHTTP(w, r.WithContext(ctx))
-	assert.Equal(t, http.StatusForbidden, w.Code, "a member may not restore")
-
+	do(t, a, "POST", path+"/restore", nil, http.StatusForbidden, DoOptions{}) // a member may not restore
 	root := DoOptions{isRoot: true}
 	do(t, a, "POST", path+"/restore", nil, http.StatusNotFound, root)
 	do(t, a, "DELETE", path, nil, http.StatusOK, root)

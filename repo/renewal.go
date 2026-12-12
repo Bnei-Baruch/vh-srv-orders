@@ -2,12 +2,14 @@ package repo
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"strconv"
 	"time"
 
 	"github.com/aarondl/null/v9"
+	"github.com/jackc/pgx/v5"
 
 	"github.com/Bnei-Baruch/vh-srv-orders/common"
 )
@@ -31,6 +33,12 @@ func (o *OrdersDB) LoadRenewalData(ctx context.Context, orderID uint) (*RenewalD
 	}
 
 	prevPayment, err := o.getPaymentForOrderID(ctx, orderID)
+	// A pay-at-course-end order has no paid payment before its first charge
+	// (or its retries); the token comes from its saved card. charge-scheduled
+	// closed the ones whose coupon no longer holds before loading them.
+	if errors.Is(err, pgx.ErrNoRows) && order.Status.String == common.OrderStatusScheduled && !order.CardDetailsId.IsZero() {
+		prevPayment, err = &Payment{}, nil
+	}
 	if err != nil {
 		return nil, fmt.Errorf("%w: o.getPaymentForOrderID: %w", common.ErrPrePayment, err)
 	}
@@ -77,13 +85,21 @@ func (o *OrdersDB) CreateRenewalPayment(ctx context.Context, data *RenewalData, 
 	}
 
 	createString, numString, createQueryArgs := preparePaymentCreateQuery(p)
-	if err := o.pool.QueryRow(ctx, fmt.Sprintf(`INSERT INTO payments (%s) VALUES (%s) RETURNING id`, createString, numString),
-		createQueryArgs...).Scan(&p.ID); err != nil {
+	// A cancel landing after the run loaded the order stops the charge here; the
+	// row lock serializes it with one in flight (CancelScheduledOrder).
+	n := len(createQueryArgs)
+	err := o.pool.QueryRow(ctx, fmt.Sprintf(`INSERT INTO payments (%s) SELECT %s WHERE EXISTS (SELECT 1 FROM orders
+		WHERE id = $%d AND "Status" NOT IN ($%d, $%d) FOR UPDATE) RETURNING id`, createString, numString, n+1, n+2, n+3),
+		append(createQueryArgs, data.Order.ID, common.OrderStatusCancelled, common.OrderStatusScheduledCancelled)...).Scan(&p.ID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, fmt.Errorf("%w: order %d was cancelled", common.ErrPrePayment, data.Order.ID)
+	}
+	if err != nil {
 		return nil, fmt.Errorf("o.pool.QueryRow.Scan [insert payment]: %w", err)
 	}
 
 	createPelecardString, numPelecardString, createPelecardQueryArgs := preparePelecardPaymentCreateQuery(p, p.ID)
-	_, err := o.pool.Exec(ctx, fmt.Sprintf(`INSERT INTO payments_pelecard (%s) VALUES (%s)`, createPelecardString, numPelecardString),
+	_, err = o.pool.Exec(ctx, fmt.Sprintf(`INSERT INTO payments_pelecard (%s) VALUES (%s)`, createPelecardString, numPelecardString),
 		createPelecardQueryArgs...)
 	if err != nil {
 		return nil, fmt.Errorf("o.pool.Exec [insert pelecard]: %w", err)
@@ -136,8 +152,11 @@ func (o *OrdersDB) FinalizeRenewal(ctx context.Context, orderID uint, payment *P
 		_, err = tx.Exec(ctx, `UPDATE orders SET "Status"=$1, "PaymentDate"=$2, updated_at=$3 WHERE id = $4`,
 			common.OrderStatusPaid, now, now, payment.OrderID.Int)
 	} else {
-		_, err = tx.Exec(ctx, `UPDATE orders SET "Status"=$1, updated_at=$2 WHERE id = $3`,
-			common.OrderStatusNoSuccess, now, payment.OrderID.Int)
+		// A decline never overwrites a cancel, and leaves a scheduled order as it
+		// is: nosuccess counts as a membership, and this member has not paid.
+		_, err = tx.Exec(ctx, `UPDATE orders SET "Status"=$1, updated_at=$2 WHERE id = $3 AND "Status" NOT IN ($4, $5, $6)`,
+			common.OrderStatusNoSuccess, now, payment.OrderID.Int,
+			common.OrderStatusScheduled, common.OrderStatusScheduledCancelled, common.OrderStatusCancelled)
 	}
 	if err != nil {
 		return fmt.Errorf("%w: tx.Exec [update order status]: %w", common.ErrPostPayment, err)

@@ -66,15 +66,21 @@ func (b *credentialBreaker) record(credentialFailed bool) {
 // Phase 1 (pre-resolution): load data + resolve pricing for all orders.
 // Phase 2 (charge): process resolved orders concurrently with terminal fallback.
 func (s *BillingService) chargeWithPricing(ctx context.Context, maxWorkers int) (int, error) {
-	log := utils.LogFor(ctx)
-
 	orderIDs, err := s.repo.GetOrderIDsToRenew(ctx)
 	if err != nil {
 		return 0, fmt.Errorf("GetOrderIDsToRenew: %w", err)
 	}
+	count, _, err := s.chargeOrders(ctx, orderIDs, maxWorkers)
+	return count, err
+}
+
+// chargeOrders prices and charges the given orders (both phases above); it also
+// returns how many failed pricing (flagged pricing_error).
+func (s *BillingService) chargeOrders(ctx context.Context, orderIDs []uint, maxWorkers int) (int, int, error) {
+	log := utils.LogFor(ctx)
 	if len(orderIDs) == 0 {
 		log.Info("No orders to renew")
-		return 0, nil
+		return 0, 0, nil
 	}
 	log.Info("Orders collected for renewal", slog.Int("total", len(orderIDs)))
 
@@ -86,13 +92,14 @@ func (s *BillingService) chargeWithPricing(ctx context.Context, maxWorkers int) 
 
 	if len(resolved) == 0 {
 		log.Warn("All orders failed pricing resolution")
-		return 0, nil
+		return 0, pricingErrors, nil
 	}
 
 	logDiscountStats(log, resolved)
 
 	// Phase 2: Charge resolved orders concurrently
-	return s.chargeResolved(ctx, resolved, maxWorkers)
+	count, err := s.chargeResolved(ctx, resolved, maxWorkers)
+	return count, pricingErrors, err
 }
 
 // preResolve loads renewal data and resolves pricing for all orders concurrently.
@@ -127,6 +134,12 @@ func (s *BillingService) preResolve(ctx context.Context, orderIDs []uint, maxWor
 				}
 
 				price, err := s.resolver.Resolve(ctx, data.Account)
+				// A pay-later order is only ever charged its coupon price: a coupon that
+				// ended since the close step (a run across the 1st) leaves it to be closed.
+				if err == nil && data.Order.Status.String == common.OrderStatusScheduled &&
+					(price.V2Evaluation == nil || !price.V2Evaluation.HasCourseCoupon(data.Order.StartingDate.Time)) {
+					err = errors.New("pay-at-course-end order without its coupon")
+				}
 				if err != nil {
 					log.Error("Failed to resolve pricing",
 						slog.Uint64("order_id", uint64(orderID)),
@@ -286,7 +299,7 @@ dispatchLoop:
 	if breaker.tripped.Load() {
 		// The callers report it to Sentry and the log; reporting it here too gave
 		// two events per stop.
-		return int(successCount), fmt.Errorf("%w: at least %d orders in a row; %d of %d orders left untouched (flag torenew) for a re-run of billing start",
+		return int(successCount), fmt.Errorf("%w: at least %d orders in a row; %d of %d orders left untouched for a re-run of the same command",
 			ErrChargeStoppedOnCredential, credentialStopThreshold, untouched, len(orders))
 	}
 

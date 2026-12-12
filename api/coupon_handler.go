@@ -72,6 +72,7 @@ type couponCreateReq struct {
 	BenefitMonths  *int      `json:"benefit_months"`
 	Countries      []string  `json:"countries"`
 	MaxRedemptions int       `json:"max_redemptions" binding:"required"`
+	ChargeOn       string    `json:"charge_on"` // YYYY-MM-DD, pay-at-course-end: first charge day
 }
 
 func (o *CouponAPI) handleCreateCoupon(c *gin.Context) {
@@ -114,6 +115,11 @@ func (o *CouponAPI) handleCreateCoupon(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}
+	chargeOn, err := couponDayNullTime(req.ChargeOn, false)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
 
 	newCoupon := repo.Coupon{
 		Description:    null.StringFromPtr(req.Description),
@@ -127,9 +133,10 @@ func (o *CouponAPI) handleCreateCoupon(c *gin.Context) {
 		BenefitMonths:  null.IntFromPtr(req.BenefitMonths),
 		Countries:      req.Countries,
 		MaxRedemptions: req.MaxRedemptions,
+		ChargeOn:       chargeOn,
 	}
 
-	if err := validateCoupon(newCoupon); err != nil {
+	if err := validateCoupon(newCoupon, true); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}
@@ -175,6 +182,7 @@ type couponResponse struct {
 	BenefitStart  string   `json:"benefit_start"`
 	BenefitEnd    string   `json:"benefit_end"`
 	BenefitsUntil string   `json:"benefits_until"`
+	ChargeOn      string   `json:"charge_on"`
 }
 
 func newCouponResponse(it repo.CouponListItem) couponResponse {
@@ -186,6 +194,7 @@ func newCouponResponse(it repo.CouponListItem) couponResponse {
 		BenefitStart:   couponNullTimeToDay(it.BenefitStart, false),
 		BenefitEnd:     couponNullTimeToDay(it.BenefitEnd, true),
 		BenefitsUntil:  couponNullTimeToDay(it.BenefitsUntil, true),
+		ChargeOn:       couponNullTimeToDay(it.ChargeOn, false),
 	}
 }
 
@@ -274,6 +283,7 @@ type couponUpdateReq struct {
 	BenefitStart   *string          `json:"benefit_start"` // YYYY-MM-DD
 	BenefitEnd     *string          `json:"benefit_end"`   // YYYY-MM-DD, inclusive last covered day
 	BenefitMonths  *int             `json:"benefit_months"`
+	ChargeOn       *string          `json:"charge_on"` // YYYY-MM-DD, "" clears
 }
 
 func (o *CouponAPI) handleUpdateCoupon(c *gin.Context) {
@@ -308,11 +318,12 @@ func (o *CouponAPI) handleUpdateCoupon(c *gin.Context) {
 		return
 	}
 
-	// Fields locked once the coupon has redemptions (§4): discount, benefit, code.
+	// Fields locked once the coupon has redemptions (§4): discount, benefit, code,
+	// and the charge day, which every redeemer's scheduled order is built on.
 	locksTouched := req.Code != nil || req.Type != nil || req.Properties != nil ||
-		req.BenefitStart != nil || req.BenefitEnd != nil || req.BenefitMonths != nil
+		req.BenefitStart != nil || req.BenefitEnd != nil || req.BenefitMonths != nil || req.ChargeOn != nil
 	if count > 0 && locksTouched {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "discount, benefit, and code cannot change after the coupon has redemptions"})
+		c.JSON(http.StatusBadRequest, gin.H{"error": "discount, benefit, charge day and code cannot change after the coupon has redemptions"})
 		return
 	}
 
@@ -321,7 +332,7 @@ func (o *CouponAPI) handleUpdateCoupon(c *gin.Context) {
 		return
 	}
 
-	if err := validateCoupon(*existing); err != nil {
+	if err := validateCoupon(*existing, req.ChargeOn != nil); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}
@@ -384,6 +395,13 @@ func applyCouponUpdate(c *repo.Coupon, req couponUpdateReq) error {
 		c.BenefitStart = start
 		c.BenefitEnd = end
 	}
+	if req.ChargeOn != nil {
+		chargeOn, err := couponDayNullTime(*req.ChargeOn, false)
+		if err != nil {
+			return err
+		}
+		c.ChargeOn = chargeOn
+	}
 	return nil
 }
 
@@ -426,6 +444,7 @@ type redeemCouponResponse struct {
 	repo.CouponRedemption
 	BenefitStart string `json:"benefit_start"`
 	BenefitEnd   string `json:"benefit_end"` // inclusive last covered day
+	ChargeOn     string `json:"charge_on"`   // set: save a card next, first charge on this day
 }
 
 // myCouponResponse renders a member's coupon dates as inclusive Jerusalem days
@@ -488,9 +507,12 @@ func (o *CouponAPI) handleRedeemCoupon(c *gin.Context) {
 		case errors.Is(err, common.ErrCouponCountryRequired):
 			c.JSON(http.StatusBadRequest, gin.H{"error": err.Error(), "code": common.CodeCouponCountryRequired})
 		case errors.Is(err, common.ErrCouponAlreadyRedeemed):
-			c.JSON(http.StatusConflict, gin.H{"error": err.Error(), "code": common.CodeCouponAlreadyRedeemed})
+			c.JSON(http.StatusConflict, gin.H{"error": err.Error(), "code": common.CodeCouponAlreadyRedeemed,
+				"charge_on": couponNullTimeToDay(redemption.ChargeOn, false)})
 		case errors.Is(err, common.ErrCouponExhausted):
 			c.JSON(http.StatusConflict, gin.H{"error": err.Error(), "code": common.CodeCouponExhausted})
+		case errors.Is(err, common.ErrCouponHelphaver):
+			c.JSON(http.StatusConflict, gin.H{"error": err.Error(), "code": common.CodeCouponHelphaver})
 		default:
 			c.Status(http.StatusInternalServerError)
 			_ = c.Error(fmt.Errorf("repo.RedeemCoupon: %w", err))
@@ -501,6 +523,7 @@ func (o *CouponAPI) handleRedeemCoupon(c *gin.Context) {
 		CouponRedemption: *redemption,
 		BenefitStart:     couponTimeToDay(redemption.BenefitStart, false),
 		BenefitEnd:       couponTimeToDay(redemption.BenefitEnd, true),
+		ChargeOn:         couponNullTimeToDay(redemption.ChargeOn, false),
 	}
 	c.JSON(http.StatusCreated, gin.H{"message": "Redeemed!", "data": resp, "success": true})
 }
@@ -523,7 +546,11 @@ func (o *CouponAPI) accountCountry(c *gin.Context, keycloakID string) (string, e
 }
 
 // validateCoupon runs the pure domain validation (design §1) on a repo coupon.
-func validateCoupon(c repo.Coupon) error {
+// A charge day being set must not have started: nobody could register for it.
+func validateCoupon(c repo.Coupon, chargeOnSet bool) error {
+	if chargeOnSet && c.ChargeOn.Valid && !c.ChargeOn.Time.After(time.Now()) {
+		return fmt.Errorf("charge_on must be after today (UTC)")
+	}
 	var p repo.CouponProperties
 	if c.Properties.Valid && len(c.Properties.JSON) > 0 {
 		if err := json.Unmarshal(c.Properties.JSON, &p); err != nil {
@@ -542,5 +569,6 @@ func validateCoupon(c repo.Coupon) error {
 		BenefitMonths:  c.BenefitMonths.Ptr(),
 		Countries:      c.Countries,
 		MaxRedemptions: c.MaxRedemptions,
+		ChargeOn:       c.ChargeOn.Ptr(),
 	})
 }

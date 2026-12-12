@@ -36,6 +36,7 @@ type Fields struct {
 	BenefitMonths  *int
 	Countries      []string
 	MaxRedemptions int
+	ChargeOn       *time.Time
 }
 
 // Validate enforces the locked business rules (design §1). Countries is an
@@ -73,6 +74,16 @@ func Validate(f Fields) error {
 	}
 	if window && f.RedeemUntil.After(*f.BenefitEnd) {
 		return fmt.Errorf("redeem_until must not be after benefit_end")
+	}
+	// Pay-at-course-end: the benefit months start in the charge month, so a
+	// fixed window would not follow the charge, and nobody may redeem after it.
+	if f.ChargeOn != nil {
+		if !offset {
+			return fmt.Errorf("charge_on requires benefit_months")
+		}
+		if f.RedeemUntil.After(*f.ChargeOn) {
+			return fmt.Errorf("redeem_until must be before charge_on")
+		}
 	}
 	return nil
 }

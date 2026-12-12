@@ -4,8 +4,10 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"sync"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/aarondl/null/v9"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -485,4 +487,165 @@ func TestRetryPricingErrorsIntegration_MixedOrders(t *testing.T) {
 
 	flag2, _ := readOrderState(t, pool, ctx, order2)
 	assert.Equal(t, common.OrderFlagToRenew, flag2, "torenew order should not be touched")
+}
+
+// ---------------------------------------------------------------------------
+// ChargeScheduled — pay-at-course-end first charge, real DB
+// ---------------------------------------------------------------------------
+
+// recordingExecutor answers like successExecutor/declinedExecutor and keeps
+// each charge request by order ID.
+type recordingExecutor struct {
+	status string
+	mu     sync.Mutex
+	reqs   map[uint]*pelecard.ChargeRequest
+}
+
+func (r *recordingExecutor) Execute(_ context.Context, req *pelecard.ChargeRequest, _ pelecard.Terminal, orderID uint) (map[string]interface{}, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.reqs == nil {
+		r.reqs = map[uint]*pelecard.ChargeRequest{}
+	}
+	r.reqs[orderID] = req
+	return map[string]interface{}{"status": r.status}, nil
+}
+
+// setupScheduledOrder creates an account, a saved card, a scheduled order
+// charged on chargeOn and the member's redemption of a pct% coupon charging then.
+func setupScheduledOrder(t *testing.T, db *repo.OrdersDB, pool *pgxpool.Pool, ctx context.Context, chargeOn time.Time, pct float64) uint {
+	t.Helper()
+	seq := setupOrderSeq.Add(1)
+	kc := fmt.Sprintf("kc-scheduled-%d", seq)
+	accountID, err := db.CreateAccount(ctx, repo.Account{
+		Email: null.StringFrom(kc + "@example.com"), FirstName: null.StringFrom("Test"), LastName: null.StringFrom("Student"),
+		Country: null.StringFrom("RU"), UserKey: null.StringFrom(kc),
+	})
+	require.NoError(t, err)
+
+	cardID, err := db.CreateCardDetailsAndGetId(ctx, repo.CardDetails{
+		AccountID: null.IntFrom(accountID), CCNumber: null.StringFrom("1234"), CCExpDate: null.StringFrom("1230"),
+		Token: null.StringFrom("CARD-TOKEN"), Active: null.BoolFrom(true),
+	})
+	require.NoError(t, err)
+	var orderID int
+	require.NoError(t, pool.QueryRow(ctx,
+		`INSERT INTO orders ("AccountID", "Amount", "Currency", "Type", "ProductType", "Status", starting_date, card_details_id)
+		 VALUES ($1, 0, $2, 'recurring', $3, $4, $5, $6) RETURNING id`,
+		accountID, common.CurrencyNIS, common.ProductTypeGlobalMembership, common.OrderStatusScheduled, chargeOn, cardID,
+	).Scan(&orderID))
+
+	{
+		var couponID int
+		require.NoError(t, pool.QueryRow(ctx,
+			`INSERT INTO coupons (code, type, properties, redeem_until, benefit_months, max_redemptions, charge_on)
+			 VALUES ($1, 'percent', $2, $3, 3, 10, $3) RETURNING id`,
+			fmt.Sprintf("COURSE-%d", seq), fmt.Sprintf(`{"discount_pct": %g}`, pct), chargeOn).Scan(&couponID))
+		_, err = pool.Exec(ctx,
+			`INSERT INTO coupon_redemptions (coupon_id, keycloak_id, benefit_start, benefit_end)
+			 VALUES ($1, $2, date_trunc('month', $3::timestamptz), date_trunc('month', $3::timestamptz) + interval '3 months')`,
+			couponID, kc, chargeOn)
+		require.NoError(t, err)
+	}
+	return uint(orderID)
+}
+
+func scheduledService(t *testing.T, db *repo.OrdersDB, executor pelecard.ChargeExecutor) *BillingService {
+	resolver := offlineV2Resolver(t)
+	resolver.SetCouponProvider(db)
+	return NewBillingService(db, nil, &events.NoopEmitter{}, resolver, executor)
+}
+
+func TestChargeScheduledIntegration_DueOrdersPaidAtTheirCouponPriceWithSavedCard(t *testing.T) {
+	db, pool, ctx := newIntegrationDB(t)
+	dueAt := time.Now().Add(-time.Hour)
+	half := setupScheduledOrder(t, db, pool, ctx, dueAt, 50)
+	quarter := setupScheduledOrder(t, db, pool, ctx, dueAt, 25)
+	executor := &recordingExecutor{status: "success"}
+
+	count, err := scheduledService(t, db, executor).ChargeScheduled(ctx, 2)
+	require.NoError(t, err)
+	assert.Equal(t, 2, count)
+
+	for _, id := range []uint{half, quarter} {
+		_, status := readOrderState(t, pool, ctx, id)
+		assert.Equal(t, common.OrderStatusPaid, status, "access opens on the charge")
+		var paymentDate null.Time
+		require.NoError(t, pool.QueryRow(ctx, `SELECT "PaymentDate" FROM orders WHERE id=$1`, id).Scan(&paymentDate))
+		assert.WithinDuration(t, time.Now(), paymentDate.Time, time.Minute)
+		assert.Equal(t, "CARD-TOKEN", executor.reqs[id].Token, "charged with the card saved at registration")
+	}
+	// Each pays its own coupon price: 50% off is two thirds of 25% off.
+	pHalf, pQuarter := executor.reqs[half].Price, executor.reqs[quarter].Price
+	require.Positive(t, pQuarter)
+	assert.InDelta(t, pQuarter*2/3, pHalf, 1, "the coupon price applies on the charge day")
+}
+
+func TestChargeScheduledIntegration_DeclinedStaysScheduledWithoutAccess(t *testing.T) {
+	db, pool, ctx := newIntegrationDB(t)
+	orderID := setupScheduledOrder(t, db, pool, ctx, time.Now().Add(-time.Hour), 50)
+
+	count, err := scheduledService(t, db, declinedExecutor()).ChargeScheduled(ctx, 1)
+	require.NoError(t, err)
+	assert.Equal(t, 0, count)
+
+	_, status := readOrderState(t, pool, ctx, orderID)
+	assert.Equal(t, common.OrderStatusScheduled, status, "nosuccess would count as a membership; tried again tomorrow")
+	member, err := db.HasPaidMembership(ctx, "kc-scheduled-"+fmt.Sprint(setupOrderSeq.Load())+"@example.com")
+	require.NoError(t, err)
+	assert.False(t, member, "a member who never paid gets no access")
+	paymentStatus, success, _ := readPaymentState(t, pool, ctx, orderID)
+	assert.Equal(t, common.PaymentStatusFailed, paymentStatus)
+	assert.Equal(t, "0", success)
+
+	ids, err := db.GetScheduledOrderIDsDue(ctx)
+	require.NoError(t, err)
+	assert.Contains(t, ids, orderID, "due again on the next run")
+	data, err := db.LoadRenewalData(ctx, orderID)
+	require.NoError(t, err, "the retry still finds the saved card")
+	assert.Equal(t, "CARD-TOKEN", data.Card.Token.String)
+}
+
+// A course coupon that ended after the close step (a run across the 1st) is not
+// replaced by the full price, nor by another coupon the member holds: the order
+// is left for the next run to close.
+func TestChargeScheduledIntegration_CouponEndedMeanwhile_NotCharged(t *testing.T) {
+	db, pool, ctx := newIntegrationDB(t)
+	orderID := setupScheduledOrder(t, db, pool, ctx, time.Now().Add(-time.Hour), 50)
+	_, err := pool.Exec(ctx, `UPDATE coupon_redemptions SET benefit_end = now() - interval '1 second'
+		WHERE keycloak_id = (SELECT "UserKey" FROM accounts a JOIN orders o ON o."AccountID" = a.id WHERE o.id = $1)`, orderID)
+	require.NoError(t, err)
+	_, err = pool.Exec(ctx, `WITH c AS (INSERT INTO coupons (code, type, properties, redeem_until, benefit_months, max_redemptions)
+			VALUES ('PLAIN-ZZZZZ', 'percent', '{"discount_pct": 10}', now() + interval '1 day', 1, 10) RETURNING id)
+		INSERT INTO coupon_redemptions (coupon_id, keycloak_id, benefit_start, benefit_end)
+		SELECT c.id, a."UserKey", now() - interval '1 day', now() + interval '1 month'
+		FROM c, accounts a JOIN orders o ON o."AccountID" = a.id WHERE o.id = $1`, orderID)
+	require.NoError(t, err, "a live plain coupon")
+	executor := &recordingExecutor{status: "success"}
+
+	count, pricingErrors, err := scheduledService(t, db, executor).chargeOrders(ctx, []uint{orderID}, 1)
+	require.NoError(t, err)
+	assert.Equal(t, 0, count)
+	assert.Equal(t, 1, pricingErrors)
+	assert.Empty(t, executor.reqs)
+	flag, status := readOrderState(t, pool, ctx, orderID)
+	assert.Equal(t, common.OrderFlagPricingError, flag)
+	assert.Equal(t, common.OrderStatusScheduled, status)
+}
+
+func TestChargeScheduledIntegration_NotDueUntouched(t *testing.T) {
+	db, pool, ctx := newIntegrationDB(t)
+	orderID := setupScheduledOrder(t, db, pool, ctx, time.Now().AddDate(0, 0, 1), 50)
+	executor := &recordingExecutor{status: "success"}
+
+	count, err := scheduledService(t, db, executor).ChargeScheduled(ctx, 1)
+	require.NoError(t, err)
+	assert.Equal(t, 0, count)
+	assert.Empty(t, executor.reqs)
+
+	_, status := readOrderState(t, pool, ctx, orderID)
+	assert.Equal(t, common.OrderStatusScheduled, status)
+	var payments int
+	require.NoError(t, pool.QueryRow(ctx, `SELECT COUNT(*) FROM payments WHERE "OrderID"=$1`, orderID).Scan(&payments))
+	assert.Zero(t, payments)
 }

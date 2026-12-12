@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"testing"
+	"time"
 
 	"github.com/aarondl/null/v9"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -207,6 +208,80 @@ func TestCreateRenewalPayment_CreatesPaymentWithResolvedPrice(t *testing.T) {
 	assert.True(t, payment.ID > 0)
 	assert.Contains(t, payment.ParamX.String, "m-")
 	assert.Contains(t, payment.Ordkey.String, "ord-")
+}
+
+// A cancel (membership, or a course registration withdrawn) landing after the run loaded the order stops the charge.
+func TestCreateRenewalPayment_CancelledMeanwhile_NoPayment(t *testing.T) {
+	for _, status := range []string{common.OrderStatusCancelled, common.OrderStatusScheduledCancelled} {
+		t.Run(status, func(t *testing.T) {
+			db, ctx := newTestDB(t)
+			_, orderID, _ := setupRenewalTestData(t, db, ctx)
+			data, err := db.LoadRenewalData(ctx, uint(orderID))
+			require.NoError(t, err)
+			_, err = db.pool.Exec(ctx, `UPDATE orders SET "Status" = $1 WHERE id = $2`, status, orderID)
+			require.NoError(t, err)
+
+			_, err = db.CreateRenewalPayment(ctx, data, 90, common.CurrencyNIS, "v2", null.JSON{}, "t")
+			assert.ErrorIs(t, err, common.ErrPrePayment)
+			var payments int
+			require.NoError(t, db.pool.QueryRow(ctx, `SELECT COUNT(*) FROM payments WHERE "OrderID" = $1 AND "PaymentStatus" = $2`,
+				orderID, common.PaymentStatusPending).Scan(&payments))
+			assert.Zero(t, payments)
+		})
+	}
+}
+
+// waitForLockWait returns once a statement of this database waits on a row lock.
+func waitForLockWait(t *testing.T, db *OrdersDB, ctx context.Context) {
+	t.Helper()
+	require.Eventually(t, func() bool {
+		var waiting bool
+		err := db.pool.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM pg_stat_activity
+			WHERE datname = current_database() AND wait_event_type = 'Lock')`).Scan(&waiting)
+		return err == nil && waiting
+	}, 5*time.Second, 10*time.Millisecond)
+}
+
+// A cancel and the charge's payment, started together, never both go through.
+func TestCreateRenewalPayment_CancelInFlight_WaitsAndStops(t *testing.T) {
+	db, ctx := newTestDB(t)
+	_, orderID, _ := setupRenewalTestData(t, db, ctx)
+	_, err := db.pool.Exec(ctx, `UPDATE orders SET "Status" = $1 WHERE id = $2`, common.OrderStatusScheduled, orderID)
+	require.NoError(t, err)
+	data, err := db.LoadRenewalData(ctx, uint(orderID))
+	require.NoError(t, err)
+	tx, err := db.pool.Begin(ctx) // a cancel holding the order
+	require.NoError(t, err)
+	defer tx.Rollback(ctx)
+	_, err = tx.Exec(ctx, `UPDATE orders SET "Status" = $1 WHERE id = $2`, common.OrderStatusScheduledCancelled, orderID)
+	require.NoError(t, err)
+
+	done := make(chan error, 1)
+	go func() {
+		_, err := db.CreateRenewalPayment(ctx, data, 90, common.CurrencyNIS, "v2", null.JSON{}, "t")
+		done <- err
+	}()
+	waitForLockWait(t, db, ctx)
+	require.NoError(t, tx.Commit(ctx))
+	assert.ErrorIs(t, <-done, common.ErrPrePayment)
+}
+
+func TestCancelScheduledOrder_PaymentInFlight_WaitsAndRefuses(t *testing.T) {
+	db, ctx := newTestDB(t)
+	orderID := scheduledOrder(t, db, ctx, "kc-student", time.Now().Add(-time.Hour), true)
+	tx, err := db.pool.Begin(ctx) // CreateRenewalPayment holding the order
+	require.NoError(t, err)
+	defer tx.Rollback(ctx)
+	_, err = tx.Exec(ctx, `SELECT 1 FROM orders WHERE id = $1 FOR UPDATE`, orderID)
+	require.NoError(t, err)
+	_, err = tx.Exec(ctx, `INSERT INTO payments ("OrderID", "PaymentStatus") VALUES ($1, $2)`, orderID, common.PaymentStatusPending)
+	require.NoError(t, err)
+
+	done := make(chan error, 1)
+	go func() { done <- db.CancelScheduledOrder(ctx, orderID, "kc-student") }()
+	waitForLockWait(t, db, ctx)
+	require.NoError(t, tx.Commit(ctx))
+	assert.ErrorIs(t, <-done, common.ErrScheduledUnsettled)
 }
 
 func TestCreateRenewalPayment_CopiesTokenFromPrevPayment(t *testing.T) {

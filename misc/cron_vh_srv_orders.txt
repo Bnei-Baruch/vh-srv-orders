@@ -4,3 +4,5 @@
 0 0 * * * root docker exec  vh-srv-orders ./robokasa.sh
 # update specials
 15 0 * * * root docker exec  vh-srv-orders ./activate_specials.sh
+# charge pay-at-course-end orders due today
+0 9 * * * root docker exec  vh-srv-orders ./charge_scheduled.sh

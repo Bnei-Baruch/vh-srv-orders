@@ -15,14 +15,14 @@ import (
 )
 
 // memberOrderSQL matches a membership order m of a member who already pays: a
-// recurring one the monthly run still collects (paid, or declined only lately:
-// a long-declining one is a former member), or a paid manual one whose months
+// recurring one paid or declined in the last 2 months (older, e.g. a cancelled
+// card, is a former member, as in profile), or a paid manual one whose months
 // have not ended (vh-srv-profile sets its starting_date). Like profile, it looks
 // at every account with the member's email; see memberOfAccountSQL.
 const memberOrderSQL = `SELECT 1 FROM orders m WHERE m."ProductType" = '` + common.ProductTypeGlobalMembership +
 	`' AND m.deleted_at IS NULL AND ((m."Type" = '` + common.OrderTypeRecurring +
-	`' AND (m."Status" = '` + common.OrderStatusPaid + `' OR (m."Status" = '` + common.OrderStatusNoSuccess +
-	`' AND m."PaymentDate" > now() - interval '2 months'))) OR (m."Type" = '` + common.OrderTypeRegular +
+	`' AND m."Status" IN ('` + common.OrderStatusPaid + `', '` + common.OrderStatusNoSuccess +
+	`') AND m."PaymentDate" > now() - interval '2 months') OR (m."Type" = '` + common.OrderTypeRegular +
 	`' AND m."Status" = '` + common.OrderStatusPaid +
 	`' AND COALESCE(m.starting_date, m."PaymentDate") + make_interval(months => GREATEST(m.quantity, 1)) > now()))`
 

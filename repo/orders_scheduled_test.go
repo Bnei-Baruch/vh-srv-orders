@@ -215,17 +215,19 @@ func TestCreateScheduledOrder_RefusesRecurringMember(t *testing.T) {
 	assert.ErrorIs(t, err, common.ErrCouponActiveMember)
 }
 
-// A former member, whose old order has been declining for a year, signs up like a new one.
+// A former member, whose old order was last paid or declined a year ago, signs up like a new one.
 func TestCreateScheduledOrder_FormerMemberSignsUp(t *testing.T) {
 	db, ctx := newTestDB(t)
 	mustCreate(t, db, ctx, chargeOnCoupon("COURSE-FFFFF"))
-	_, err := db.RedeemCoupon(ctx, "kc-student", "COURSE-FFFFF", "IL")
-	require.NoError(t, err)
-	accountID := accountForKey(t, db, ctx, "kc-student")
-	insertOrder(t, db, ctx, renewableOrder(accountID, common.OrderStatusNoSuccess, time.Now().AddDate(-1, 0, 0)), "kc-student")
+	for _, status := range []string{common.OrderStatusNoSuccess, common.OrderStatusPaid} {
+		kc := "kc-" + status
+		_, err := db.RedeemCoupon(ctx, kc, "COURSE-FFFFF", "IL")
+		require.NoError(t, err)
+		insertOrder(t, db, ctx, renewableOrder(accountForKey(t, db, ctx, kc), status, time.Now().AddDate(-1, 0, 0)), kc)
 
-	_, err = db.CreateScheduledOrder(ctx, scheduledReq("kc-student"))
-	assert.NoError(t, err)
+		_, err = db.CreateScheduledOrder(ctx, scheduledReq(kc))
+		assert.NoError(t, err, status)
+	}
 }
 
 func TestScheduledOrder_InvisibleToMonthlyRunAndMembership(t *testing.T) {

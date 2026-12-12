@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strconv"
@@ -81,6 +82,34 @@ func TestCoupon_Create_NonAdmin_Forbidden(t *testing.T) {
 	})
 	a.gEngine.ServeHTTP(w, r.WithContext(ctx))
 	assert.Equal(t, http.StatusForbidden, w.Code)
+}
+
+// Revoke and restore share one handler: admin only, and a redemption already
+// in the asked state is a 404 (e.g. a double click).
+func TestCoupon_RevokeThenRestore(t *testing.T) {
+	a := NewTestApp(t)
+	defer CloseTestApp(a)
+	ensureUserAccount(t, a)
+	couponID, code := createCoupon(t, a, percentCreateReq("RESTORE", 50, 3, 25))
+	got := POST(t, a, "/v2/coupon/redeem", map[string]string{"code": code}, http.StatusCreated)
+	path := fmt.Sprintf("/v2/coupon/%d/redemption/%d", couponID, int(got["data"].(map[string]interface{})["id"].(float64)))
+
+	w := httptest.NewRecorder()
+	r := httptest.NewRequest("POST", path+"/restore", nil)
+	ctx := context.WithValue(r.Context(), common.CtxAuthClaims, &middleware.IDTokenClaims{
+		Sub:         USER_KEY,
+		RealmAccess: middleware.Roles{Roles: []string{"some-role"}},
+	})
+	a.gEngine.ServeHTTP(w, r.WithContext(ctx))
+	assert.Equal(t, http.StatusForbidden, w.Code, "a member may not restore")
+
+	root := DoOptions{isRoot: true}
+	do(t, a, "POST", path+"/restore", nil, http.StatusNotFound, root)
+	do(t, a, "DELETE", path, nil, http.StatusOK, root)
+	do(t, a, "DELETE", path, nil, http.StatusNotFound, root)
+	assert.Equal(t, "Restored!", do(t, a, "POST", path+"/restore", nil, http.StatusOK, root)["message"])
+	do(t, a, "POST", path+"/restore", nil, http.StatusNotFound, root)
+	assert.Len(t, GET(t, a, "/v2/coupon/mine", http.StatusOK)["data"], 1, "the restored coupon is the member's again")
 }
 
 func TestCoupon_List_StatusLabels(t *testing.T) {

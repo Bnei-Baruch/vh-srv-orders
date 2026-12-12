@@ -439,7 +439,7 @@ func (o *CouponAPI) setRedemptionRevoked(c *gin.Context, apply func(context.Cont
 	}
 	if err := apply(c.Request.Context(), couponID, redemptionID); err != nil {
 		if errors.Is(err, common.ErrNoRowsAffected) {
-			c.Status(http.StatusNotFound)
+			c.JSON(http.StatusNotFound, gin.H{"error": "No such redemption, or it is already in that state", "success": false})
 		} else {
 			c.Status(http.StatusInternalServerError)
 			_ = c.Error(fmt.Errorf("setRedemptionRevoked: %w", err))

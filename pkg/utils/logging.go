@@ -19,13 +19,10 @@ func LogFatal(msg string, args ...any) {
 // FatalAfter logs why the process is dying, runs cleanup, then exits 1.
 // LogFatal is os.Exit, which skips deferred functions, so a `defer cleanup()`
 // never drains on a fatal path. The message goes first because the drain can be
-// slow or hang. cleanup may be nil; a panic in it is recovered so the exit code
-// stays 1.
+// slow or hang. A panic in cleanup is recovered so the exit code stays 1.
 func FatalAfter(cleanup func(), msg string, args ...any) {
 	slog.Error(msg, args...)
-	if cleanup != nil {
-		drain(cleanup)
-	}
+	drain(cleanup)
 	os.Exit(1)
 }
 

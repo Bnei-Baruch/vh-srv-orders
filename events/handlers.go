@@ -54,6 +54,13 @@ const (
 	CloseBudget = DrainTimeout + natsFlushTimeout + time.Second
 )
 
+// CloseWithinBudget closes e, allowing for nats.go's full drain.
+func CloseWithinBudget(e EventEmitter) {
+	ctx, cancel := context.WithTimeout(context.Background(), CloseBudget)
+	defer cancel()
+	e.Close(ctx)
+}
+
 func NewNatsEventHandler() (*NatsEventHandler, error) {
 	eh := new(NatsEventHandler)
 	// Buffered: once Close gives up on its deadline nothing receives, and

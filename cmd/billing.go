@@ -200,7 +200,7 @@ func runBillingReconcilePending(cmd *cobra.Command, args []string) {
 	result, err := billingService.ReconcilePendingCharges(ctx, olderThan, dryRun)
 	if err != nil {
 		sentry.CaptureException(err)
-		utils.LogFatal("reconcile-pending failed", slog.Any("error", err))
+		utils.FatalAfter(cleanup, "reconcile-pending failed", slog.Any("error", err))
 	}
 	if result.Errors > 0 {
 		sentry.CaptureMessage(fmt.Sprintf("billing reconcile-pending: %d of %d could not be settled", result.Errors, result.Checked))
@@ -241,7 +241,7 @@ func runBillingChargeScheduled(cmd *cobra.Command, args []string) {
 	count, err := billingService.ChargeScheduled(ctx, maxWorkers)
 	if err != nil {
 		sentry.CaptureException(err)
-		utils.LogFatal("Charge scheduled orders failed", slog.Any("error", err))
+		utils.FatalAfter(cleanup, "Charge scheduled orders failed", slog.Any("error", err))
 	}
 
 	slog.Info("Charge scheduled orders completed", slog.Int("orders_charged", count))
@@ -338,17 +338,13 @@ func initBillingInfra() (events.EventEmitter, *repo.OrdersDB, func(), error) {
 	defer cancel()
 	ordersDB, err := repo.NewOrdersDB(ctx, eventEmitter)
 	if err != nil {
-		shutdownCtx, shutdownCancel := context.WithTimeout(context.Background(), events.CloseBudget)
-		defer shutdownCancel()
-		eventEmitter.Close(shutdownCtx)
+		events.CloseWithinBudget(eventEmitter)
 		return nil, nil, nil, fmt.Errorf("repo.NewOrdersDB: %w", err)
 	}
 
 	cleanup := func() {
 		ordersDB.Close()
-		ctx, cancel := context.WithTimeout(context.Background(), events.CloseBudget)
-		defer cancel()
-		eventEmitter.Close(ctx)
+		events.CloseWithinBudget(eventEmitter)
 	}
 	return eventEmitter, ordersDB, cleanup, nil
 }

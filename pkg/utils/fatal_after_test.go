@@ -42,25 +42,6 @@ func TestFatalAfterLogsBeforeDrainingAndExits(t *testing.T) {
 	}
 }
 
-// A nil cleanup is allowed, for the fatal paths that have nothing to drain yet.
-func TestFatalAfterAcceptsNoCleanup(t *testing.T) {
-	if os.Getenv("FATAL_AFTER_NIL_CHILD") == "1" {
-		FatalAfter(nil, "child exiting")
-		return
-	}
-
-	child := exec.Command(os.Args[0], "-test.run=TestFatalAfterAcceptsNoCleanup")
-	child.Env = append(os.Environ(), "FATAL_AFTER_NIL_CHILD=1")
-	out, err := child.CombinedOutput()
-
-	if err == nil {
-		t.Fatalf("the child must exit non-zero:\n%s", out)
-	}
-	if !strings.Contains(string(out), "child exiting") {
-		t.Fatalf("the fatal message is missing:\n%s", out)
-	}
-}
-
 // A cleanup that panics must not change the outcome: still exit 1, not an
 // unwind to 2, and not a second run of the deferred cleanup it stands in for.
 func TestFatalAfterSurvivesAPanickingCleanup(t *testing.T) {

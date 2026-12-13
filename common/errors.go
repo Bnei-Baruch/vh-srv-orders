@@ -11,6 +11,12 @@ var (
 	// (a repeated notify, a late browser return, a racing one) changes nothing.
 	ErrAlreadyPaid = fmt.Errorf("payment already marked successful")
 
+	// ErrPaymentNotPending: a renewal payment is finalized only while it is
+	// pending. Another status means it was settled already, and writing it
+	// again could undo that, for example turn a renewed order back to
+	// nosuccess.
+	ErrPaymentNotPending = fmt.Errorf("payment is not pending")
+
 	// ErrAccountKeyTaken: the keycloak id already has an account, and
 	// accounts_userkey_uniq allows one per key.
 	ErrAccountKeyTaken = fmt.Errorf("an account already exists for this keycloak id")

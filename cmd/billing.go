@@ -45,6 +45,13 @@ var billingRetryPricingErrorsCmd = &cobra.Command{
 	Run:   runBillingRetryPricingErrors,
 }
 
+var billingChargeScheduledCmd = &cobra.Command{
+	Use:   "charge-scheduled",
+	Short: "First charge of pay-at-course-end orders due today",
+	Long:  "Charges scheduled orders (pay-at-course-end coupons) whose charge day has come. Run daily; does not flag, skip or run muhlafim.",
+	Run:   runBillingChargeScheduled,
+}
+
 var billingReconcileCmd = &cobra.Command{
 	Use:   "reconcile",
 	Short: "Reconcile orders charged but not finalized in DB",
@@ -78,6 +85,7 @@ func init() {
 	billingCmd.AddCommand(billingRetryPricingErrorsCmd)
 	billingCmd.AddCommand(billingReconcileCmd)
 	billingCmd.AddCommand(billingReconcilePendingCmd)
+	billingCmd.AddCommand(billingChargeScheduledCmd)
 
 	// Shared flags inherited by all billing subcommands
 	billingCmd.PersistentFlags().Bool("dry-run", false, "Simulate payment gateway calls (no live charges); all DB operations are real")
@@ -203,6 +211,37 @@ func runBillingReconcilePending(cmd *cobra.Command, args []string) {
 	if result.Unsettled > 0 {
 		sentry.CaptureMessage(fmt.Sprintf("billing reconcile-pending: %d of %d still held, not settled at external_payments", result.Unsettled, result.Checked))
 	}
+}
+
+func runBillingChargeScheduled(cmd *cobra.Command, args []string) {
+	slog.Info("Charging scheduled orders", slog.String("command", "billing charge-scheduled"))
+	initBillingSentry("billing charge-scheduled")
+	defer sentry.Flush(2 * time.Second)
+
+	dryRun, maxWorkers, err := parseSharedBillingFlags(cmd)
+	if err != nil {
+		sentry.CaptureException(err)
+		utils.LogFatal("Failed to parse flags", slog.Any("error", err))
+	}
+
+	validateChargeConfig()
+
+	eventEmitter, ordersDB, cleanup, err := initBillingInfra()
+	if err != nil {
+		sentry.CaptureException(err)
+		utils.LogFatal("Failed to initialize billing infrastructure", slog.Any("error", err))
+	}
+	defer cleanup()
+
+	billingService := buildChargeableBillingService(ordersDB, eventEmitter, dryRun)
+	ctx := context.WithValue(context.Background(), common.CtxEventBuilder, new(BillingWorkflowEventBuilder))
+	count, err := billingService.ChargeScheduled(ctx, maxWorkers)
+	if err != nil {
+		sentry.CaptureException(err)
+		utils.LogFatal("Charge scheduled orders failed", slog.Any("error", err))
+	}
+
+	slog.Info("Charge scheduled orders completed", slog.Int("orders_charged", count))
 }
 
 func runBillingReconcile(cmd *cobra.Command, args []string) {

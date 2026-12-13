@@ -102,6 +102,9 @@ func (o *OrdersAPI) handleOrderUpdateByID(c *gin.Context) {
 			return
 		}
 	}
+	if o.refuseCoursePatch(c, id, req) {
+		return
+	}
 
 	err = o.repo.PatchOrderByID(c.Request.Context(), req, id)
 	if err != nil {
@@ -196,14 +199,22 @@ func (o *OrdersAPI) handleOrdersUpdateToken(c *gin.Context) {
 		return
 	}
 
-	account, err := o.repo.GetAccountForOrderID(c.Request.Context(), uint(req.OrderId))
+	order, err := o.repo.GetOrderByID(c.Request.Context(), uint(req.OrderId))
 	if err != nil {
 		c.Status(http.StatusInternalServerError)
-		_ = c.Error(fmt.Errorf("repo.GetAccountForOrderID: %w", err))
+		_ = c.Error(fmt.Errorf("repo.GetOrderByID: %w", err))
 		return
 	}
 
-	if !o.isUserOrHasAnyRole(c, strconv.Itoa(account.ID), common.RoleRoot, common.RoleAdmin) {
+	if !o.isUserOrHasAnyRole(c, strconv.Itoa(order.AccountID.Int), common.RoleRoot, common.RoleAdmin) {
+		return
+	}
+
+	// A pay-at-course-end order is first charged on its starting date and retried
+	// for ScheduledRetryDays, so the card must last through the retries.
+	if order.Status.String == common.OrderStatusScheduled &&
+		!cardValidOn(req.CardExp, order.StartingDate.Time.AddDate(0, 0, common.ScheduledRetryDays)) {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "the card expires before the first charge", "code": common.CodeCardExpiresTooSoon})
 		return
 	}
 
@@ -300,8 +311,9 @@ func (o *OrdersAPI) handleOrderFetch(c *gin.Context) {
 	} else {
 		intAccountID = 0
 	}
-	if isAdmin {
-		keycloakId = "" //We should send keycloakId only is user is not admin
+	// Staff see everyone's orders, unless they ask for their own (mine=true) or one member's (user-key).
+	if isAdmin && c.Query("mine") != "true" {
+		keycloakId = c.Query("user-key")
 	}
 
 	orders, err := o.repo.GetAllOrders(c.Request.Context(), intSkip, intLimit, fromDateParsed, &toDateParsed, productType,
@@ -399,4 +411,44 @@ func (o *OrdersAPI) handleCreateOffline(c *gin.Context) {
 	}
 
 	c.JSON(http.StatusOK, gin.H{"message": "Created!", "success": true})
+}
+
+// refuseCoursePatch answers and reports true when the PATCH touches a course registration: one is made only by
+// registering and changes only through cancel-scheduled, which guards an unsettled charge and switches the card off.
+// Setting it cancelled (vh-srv-profile's membership cancel) withdraws it as cancel-scheduled would.
+func (o *OrdersAPI) refuseCoursePatch(c *gin.Context, id int, req repo.Order) bool {
+	status, err := o.repo.GetOrderStatus(c.Request.Context(), uint(id))
+	if errors.Is(err, pgx.ErrNoRows) {
+		c.Status(http.StatusNotFound)
+		return true
+	}
+	if err != nil {
+		c.Status(http.StatusInternalServerError)
+		_ = c.Error(fmt.Errorf("repo.GetOrderStatus: %w", err))
+		return true
+	}
+	isCourse := func(s null.String) bool {
+		return s.String == common.OrderStatusScheduled || s.String == common.OrderStatusScheduledCancelled
+	}
+	if isCourse(status) && req.Status.String == common.OrderStatusCancelled {
+		var err error
+		if status.String == common.OrderStatusScheduled {
+			err = o.repo.CancelScheduledOrder(c.Request.Context(), id, "")
+		}
+		switch {
+		case errors.Is(err, common.ErrScheduledUnsettled), errors.Is(err, common.ErrNoRowsAffected): // the latter: charged or closed meanwhile
+			c.JSON(http.StatusConflict, gin.H{"error": common.ErrScheduledUnsettled.Error()})
+		case err != nil:
+			c.Status(http.StatusInternalServerError)
+			_ = c.Error(fmt.Errorf("repo.CancelScheduledOrder: %w", err))
+		default:
+			c.JSON(http.StatusOK, gin.H{"message": "Updated!", "success": true})
+		}
+		return true
+	}
+	if isCourse(status) || isCourse(req.Status) {
+		c.JSON(http.StatusConflict, gin.H{"error": "a course registration is made by registering and cancelled through /v2/order/:id/cancel-scheduled"})
+		return true
+	}
+	return false
 }

@@ -253,3 +253,35 @@ func (o *OrdersDB) GetChargePendingRenewals(ctx context.Context, createdBefore t
 	}
 	return pending, nil
 }
+
+// GetStrandedChargePendingOrders lists the charge_pending orders with no pending
+// payment left, typically because the held payment was settled by hand and the
+// flag was left behind. GetChargePendingRenewals never lists them and billing
+// skips them, so nothing settles them on its own.
+func (o *OrdersDB) GetStrandedChargePendingOrders(ctx context.Context) ([]uint, error) {
+	rows, err := o.pool.Query(ctx, `
+		SELECT o.id FROM orders o
+		WHERE o."Flag" = $1 AND o.deleted_at IS NULL
+		  AND NOT EXISTS (
+			SELECT 1 FROM payments p
+			WHERE p."OrderID" = o.id AND p."PaymentStatus" = $2 AND p.deleted_at IS NULL)
+		ORDER BY o.id`,
+		common.OrderFlagChargePending, common.PaymentStatusPending)
+	if err != nil {
+		return nil, fmt.Errorf("o.pool.Query: %w", err)
+	}
+	defer rows.Close()
+
+	orderIDs := []uint{}
+	for rows.Next() {
+		var orderID uint
+		if err := rows.Scan(&orderID); err != nil {
+			return nil, fmt.Errorf("rows.Scan: %w", err)
+		}
+		orderIDs = append(orderIDs, orderID)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("rows.Err: %w", err)
+	}
+	return orderIDs, nil
+}

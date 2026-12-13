@@ -137,6 +137,12 @@ func TestProcessOrder_OutcomeUnknown_LeavesPaymentPending(t *testing.T) {
 // ---------------------------------------------------------------------------
 
 func newReconcileService(t *testing.T) (*BillingService, *mocks.MockOrdersRepository, *pelecardmock.MockPelecardAPI) {
+	service, mockRepo, mockPelecard := newReconcileServiceWithoutStrandedCheck(t)
+	mockRepo.EXPECT().GetStrandedChargePendingOrders(mock.Anything).Return([]uint{}, nil).Maybe()
+	return service, mockRepo, mockPelecard
+}
+
+func newReconcileServiceWithoutStrandedCheck(t *testing.T) (*BillingService, *mocks.MockOrdersRepository, *pelecardmock.MockPelecardAPI) {
 	mockRepo := mocks.NewMockOrdersRepository(t)
 	mockPelecard := pelecardmock.NewMockPelecardAPI(t)
 	return NewBillingService(mockRepo, mockPelecard, &events.NoopEmitter{}, nil, nil), mockRepo, mockPelecard
@@ -280,4 +286,27 @@ func TestReconcilePendingCharges_AsksOnlyForChargesOlderThanTheCutoff(t *testing
 
 	require.NoError(t, err)
 	assert.Equal(t, ReconcilePendingResult{}, result)
+}
+
+// A held order whose payment was settled by hand, flag left behind, is in
+// neither list billing works from. It is counted, so the command alerts on it.
+func TestReconcilePendingCharges_ReportsHeldOrdersWithNoPendingPayment(t *testing.T) {
+	service, mockRepo, _ := newReconcileServiceWithoutStrandedCheck(t)
+	mockRepo.EXPECT().GetChargePendingRenewals(mock.Anything, mock.Anything).Return([]repo.PendingCharge{}, nil).Once()
+	mockRepo.EXPECT().GetStrandedChargePendingOrders(mock.Anything).Return([]uint{100, 200}, nil).Once()
+
+	result, err := service.ReconcilePendingCharges(context.Background(), 30*time.Minute, false)
+
+	require.NoError(t, err)
+	assert.Equal(t, ReconcilePendingResult{Stranded: 2}, result)
+}
+
+func TestReconcilePendingCharges_StrandedLookupFailureIsAnError(t *testing.T) {
+	service, mockRepo, _ := newReconcileServiceWithoutStrandedCheck(t)
+	mockRepo.EXPECT().GetChargePendingRenewals(mock.Anything, mock.Anything).Return([]repo.PendingCharge{}, nil).Once()
+	mockRepo.EXPECT().GetStrandedChargePendingOrders(mock.Anything).Return(nil, errors.New("db down")).Once()
+
+	_, err := service.ReconcilePendingCharges(context.Background(), 30*time.Minute, false)
+
+	require.ErrorContains(t, err, "GetStrandedChargePendingOrders")
 }

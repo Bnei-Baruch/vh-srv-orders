@@ -30,6 +30,9 @@ type ReconcilePendingResult struct {
 	NotCharged int
 	Unsettled  int
 	Errors     int
+	// Stranded counts charge_pending orders with no pending payment left:
+	// nothing settles them, and billing skips them until someone looks.
+	Stranded int
 }
 
 // ReconcilePendingCharges settles the renewals held charge_pending: charges that
@@ -68,10 +71,20 @@ func (s *BillingService) ReconcilePendingCharges(ctx context.Context, olderThan 
 		}
 	}
 
+	stranded, err := s.repo.GetStrandedChargePendingOrders(ctx)
+	if err != nil {
+		return result, fmt.Errorf("GetStrandedChargePendingOrders: %w", err)
+	}
+	result.Stranded = len(stranded)
+	for _, orderID := range stranded {
+		utils.LogFor(ctx).Warn("reconcile-pending: held order has no pending payment; settle it by hand",
+			slog.Int("order_id", int(orderID)))
+	}
+
 	utils.LogFor(ctx).Info("reconcile-pending completed",
 		slog.Int("checked", result.Checked), slog.Int("charged", result.Charged),
 		slog.Int("not_charged", result.NotCharged), slog.Int("unsettled", result.Unsettled),
-		slog.Int("errors", result.Errors), slog.Bool("dry_run", dryRun))
+		slog.Int("errors", result.Errors), slog.Int("stranded", result.Stranded), slog.Bool("dry_run", dryRun))
 	return result, nil
 }
 

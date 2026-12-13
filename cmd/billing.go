@@ -211,6 +211,9 @@ func runBillingReconcilePending(cmd *cobra.Command, args []string) {
 	if result.Unsettled > 0 {
 		sentry.CaptureMessage(fmt.Sprintf("billing reconcile-pending: %d of %d still held, not settled at external_payments", result.Unsettled, result.Checked))
 	}
+	if result.Stranded > 0 {
+		sentry.CaptureMessage(fmt.Sprintf("billing reconcile-pending: %d orders held charge_pending with no pending payment; settle by hand", result.Stranded))
+	}
 }
 
 func runBillingChargeScheduled(cmd *cobra.Command, args []string) {

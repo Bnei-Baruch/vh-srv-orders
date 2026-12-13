@@ -246,3 +246,28 @@ func addRenewalOrder(t *testing.T, db *OrdersDB, ctx context.Context, accountID 
 		fmt.Sprintf(`INSERT INTO payments (%s) VALUES (%s) RETURNING id`, createPStr, numPStr), pArgs...).Scan(&paymentID))
 	return orderID
 }
+
+// A held order whose pending payment was settled by hand is stranded; one still
+// holding a pending payment is GetChargePendingRenewals' and is not listed.
+func TestGetStrandedChargePendingOrders_ListsHeldOrdersWithNoPendingPayment(t *testing.T) {
+	db, pool, ctx := newTestDBWithPool(t)
+	accountID, strandedID, _ := setupRenewalTestData(t, db, ctx)
+	strandedData, err := db.LoadRenewalData(ctx, uint(strandedID))
+	require.NoError(t, err)
+	settled, err := db.CreateRenewalPayment(ctx, strandedData, 80, common.CurrencyNIS, "v1", null.JSON{}, "t")
+	require.NoError(t, err)
+	require.NoError(t, db.MarkRenewalChargePending(ctx, uint(strandedID)))
+	_, err = pool.Exec(ctx, `UPDATE payments SET "PaymentStatus"=$1 WHERE id=$2`, common.PaymentStatusSuccess, settled.ID)
+	require.NoError(t, err)
+
+	heldID := addRenewalOrder(t, db, ctx, accountID)
+	heldData, err := db.LoadRenewalData(ctx, uint(heldID))
+	require.NoError(t, err)
+	_, err = db.CreateRenewalPayment(ctx, heldData, 80, common.CurrencyNIS, "v1", null.JSON{}, "t")
+	require.NoError(t, err)
+	require.NoError(t, db.MarkRenewalChargePending(ctx, uint(heldID)))
+
+	stranded, err := db.GetStrandedChargePendingOrders(ctx)
+	require.NoError(t, err)
+	assert.Equal(t, []uint{uint(strandedID)}, stranded)
+}

@@ -1598,6 +1598,68 @@ func (_c *MockOrdersRepository_GetScheduledOrderIDsDue_Call) RunAndReturn(run fu
 	return _c
 }
 
+// GetStrandedChargePendingOrders provides a mock function for the type MockOrdersRepository
+func (_mock *MockOrdersRepository) GetStrandedChargePendingOrders(ctx context.Context) ([]uint, error) {
+	ret := _mock.Called(ctx)
+
+	if len(ret) == 0 {
+		panic("no return value specified for GetStrandedChargePendingOrders")
+	}
+
+	var r0 []uint
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context) ([]uint, error)); ok {
+		return returnFunc(ctx)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context) []uint); ok {
+		r0 = returnFunc(ctx)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]uint)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context) error); ok {
+		r1 = returnFunc(ctx)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockOrdersRepository_GetStrandedChargePendingOrders_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GetStrandedChargePendingOrders'
+type MockOrdersRepository_GetStrandedChargePendingOrders_Call struct {
+	*mock.Call
+}
+
+// GetStrandedChargePendingOrders is a helper method to define mock.On call
+//   - ctx context.Context
+func (_e *MockOrdersRepository_Expecter) GetStrandedChargePendingOrders(ctx any) *MockOrdersRepository_GetStrandedChargePendingOrders_Call {
+	return &MockOrdersRepository_GetStrandedChargePendingOrders_Call{Call: _e.mock.On("GetStrandedChargePendingOrders", ctx)}
+}
+
+func (_c *MockOrdersRepository_GetStrandedChargePendingOrders_Call) Run(run func(ctx context.Context)) *MockOrdersRepository_GetStrandedChargePendingOrders_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		run(
+			arg0,
+		)
+	})
+	return _c
+}
+
+func (_c *MockOrdersRepository_GetStrandedChargePendingOrders_Call) Return(uints []uint, err error) *MockOrdersRepository_GetStrandedChargePendingOrders_Call {
+	_c.Call.Return(uints, err)
+	return _c
+}
+
+func (_c *MockOrdersRepository_GetStrandedChargePendingOrders_Call) RunAndReturn(run func(ctx context.Context) ([]uint, error)) *MockOrdersRepository_GetStrandedChargePendingOrders_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // GetTokensForOrders provides a mock function for the type MockOrdersRepository
 func (_mock *MockOrdersRepository) GetTokensForOrders(ctx context.Context, orderIDs []int) (map[int]string, error) {
 	ret := _mock.Called(ctx, orderIDs)

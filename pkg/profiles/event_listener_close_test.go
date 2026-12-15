@@ -68,35 +68,63 @@ func TestCloseBeforeRun(t *testing.T) {
 	new(EventListener).Close()
 }
 
-// Close must not return until the runner has stopped, because the shutdown
-// that calls it closes the repo next and these handlers write through it.
-func TestCloseWaitsForTheRunnerAndDrainsWhatIsBuffered(t *testing.T) {
+// waitUntil fails the test if condition does not come true in time. Close is no
+// barrier for "everything queued was handled": it hands queued events back.
+func waitUntil(t *testing.T, what string, condition func() bool) {
+	t.Helper()
+	deadline := time.Now().Add(2 * time.Second)
+	for !condition() {
+		if time.Now().After(deadline) {
+			t.Fatalf("timed out waiting until %s", what)
+		}
+		time.Sleep(time.Millisecond)
+	}
+}
+
+// Close waits for the event being handled, because the shutdown that calls it
+// closes the repo next and handlers write through it. Events still queued are
+// handed back, not handled: each can take longer than the whole budget.
+func TestCloseFinishesTheEventInHandAndHandsBackTheRest(t *testing.T) {
 	listener := newListener()
 
-	var handled, afterStop atomic.Int64
-	var stopped atomic.Bool
+	var started, finished atomic.Int64
+	release := make(chan struct{})
 	listener.RegisterHandler(func(Event) {
-		if stopped.Load() {
-			afterStop.Add(1)
-		}
-		handled.Add(1)
+		started.Add(1)
+		<-release
+		finished.Add(1)
 	})
 
 	go listener.runQueue()
-	for i := 0; i < 4; i++ {
-		listener.queue <- queued{event: Event{}}
+	inHand := &stubMsg{}
+	listener.queue <- queued{msg: inHand}
+	waitUntil(t, "the first event is being handled", func() bool { return started.Load() == 1 })
+
+	waiting := make([]*stubMsg, queueCapacity)
+	for i := range waiting {
+		waiting[i] = &stubMsg{}
+		listener.queue <- queued{msg: waiting[i]}
 	}
 
+	go func() {
+		<-listener.quit
+		time.Sleep(50 * time.Millisecond)
+		close(release)
+	}()
 	listener.Close()
-	stopped.Store(true)
-	time.Sleep(20 * time.Millisecond)
 
-	if handled.Load() != 4 {
-		t.Errorf("handled %d of 4 buffered events", handled.Load())
+	if finished.Load() != 1 || inHand.acks.Load() != 1 {
+		t.Errorf("the event in hand finished %d times and was acked %d times before Close "+
+			"returned, want once each", finished.Load(), inHand.acks.Load())
 	}
-	if afterStop.Load() != 0 {
-		t.Errorf("%d handlers ran after Close returned, so the repo could be closed underneath them",
-			afterStop.Load())
+	if started.Load() != 1 {
+		t.Errorf("%d handlers started, want 1: queued events were handled during shutdown", started.Load())
+	}
+	for i, msg := range waiting {
+		if msg.naks.Load() != 1 || msg.acks.Load() != 0 {
+			t.Errorf("queued event %d: naked %d times, acked %d; want it handed back once",
+				i, msg.naks.Load(), msg.acks.Load())
+		}
 	}
 }
 
@@ -156,6 +184,7 @@ func TestTheAckFollowsTheHandlers(t *testing.T) {
 		t.Error("the message was acked when it was queued, before any handler finished")
 	}
 	close(release)
+	waitUntil(t, "the message is acked", func() bool { return msg.acks.Load() > 0 })
 	listener.Close()
 
 	if msg.acks.Load() != 1 {
@@ -248,6 +277,7 @@ func TestAHandlerPanicDoesNotStopTheRunner(t *testing.T) {
 	poison := &stubMsg{}
 	listener.queue <- queued{event: Event{Type: "boom"}, msg: poison}
 	listener.queue <- queued{event: Event{Type: "fine"}}
+	waitUntil(t, "both events are handled", func() bool { return handled.Load() == 2 })
 	listener.Close()
 
 	if handled.Load() != 2 {
@@ -287,6 +317,7 @@ func TestAPanicInOneHandlerDoesNotSkipTheNext(t *testing.T) {
 	go listener.runQueue()
 	msg := &stubMsg{}
 	listener.queue <- queued{event: Event{Type: "update_profile"}, msg: msg}
+	waitUntil(t, "the message is acked", func() bool { return msg.acks.Load() > 0 })
 	listener.Close()
 
 	if second.Load() != 1 {
@@ -330,6 +361,7 @@ func TestARunnerPanicOutsideAHandlerDoesNotKillTheProcess(t *testing.T) {
 	go listener.runQueue()
 	listener.queue <- queued{event: Event{}, msg: &stubMsg{ackPanics: true}}
 	listener.queue <- queued{event: Event{}, msg: &stubMsg{}}
+	waitUntil(t, "both events are handled", func() bool { return handled.Load() == 2 })
 	listener.Close()
 
 	if handled.Load() != 2 {
@@ -493,14 +525,29 @@ func TestCloseNaksWhatIsStillQueued(t *testing.T) {
 	}
 }
 
-// stubConsumeCtx records which way Close shuts the consumer.
+// stubConsumeCtx records which way Close shuts the consumer. onDrain, if set,
+// is the last callback: it runs after Drain returns, and Closed fires after it.
 type stubConsumeCtx struct {
 	drains, stops atomic.Int64
+	onDrain       func()
+	closed        chan struct{}
 }
 
-func (c *stubConsumeCtx) Drain()                  { c.drains.Add(1) }
+func newStubConsumeCtx(onDrain func()) *stubConsumeCtx {
+	return &stubConsumeCtx{onDrain: onDrain, closed: make(chan struct{})}
+}
+
+func (c *stubConsumeCtx) Drain() {
+	c.drains.Add(1)
+	go func() {
+		defer close(c.closed)
+		if c.onDrain != nil {
+			c.onDrain()
+		}
+	}()
+}
 func (c *stubConsumeCtx) Stop()                   { c.stops.Add(1) }
-func (c *stubConsumeCtx) Closed() <-chan struct{} { return nil }
+func (c *stubConsumeCtx) Closed() <-chan struct{} { return c.closed }
 
 var _ jetstream.ConsumeContext = (*stubConsumeCtx)(nil)
 
@@ -508,7 +555,7 @@ var _ jetstream.ConsumeContext = (*stubConsumeCtx)(nil)
 // buffer, so those events wait out ackWait instead of being naked back.
 func TestCloseDrainsTheConsumerRatherThanStoppingIt(t *testing.T) {
 	listener := newListener()
-	consumer := &stubConsumeCtx{}
+	consumer := newStubConsumeCtx(nil)
 	listener.consumerCtx = consumer
 	go listener.runQueue()
 
@@ -519,6 +566,24 @@ func TestCloseDrainsTheConsumerRatherThanStoppingIt(t *testing.T) {
 	}
 	if consumer.stops.Load() != 0 {
 		t.Errorf("Close stopped the consumer %d times, discarding its buffer", consumer.stops.Load())
+	}
+}
+
+// A callback past its quit check can still queue its event after Close began.
+// Close waits for it, so that event is handed back too.
+func TestCloseHandsBackAnEventQueuedByTheLastCallback(t *testing.T) {
+	listener := newListener()
+	late := &stubMsg{}
+	listener.consumerCtx = newStubConsumeCtx(func() {
+		time.Sleep(50 * time.Millisecond)
+		listener.queue <- queued{msg: late}
+	})
+	go listener.runQueue()
+
+	listener.Close()
+
+	if late.naks.Load() != 1 {
+		t.Errorf("naked %d times, want once: it waits out ackWait instead", late.naks.Load())
 	}
 }
 

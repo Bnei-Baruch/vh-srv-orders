@@ -89,17 +89,14 @@ func (w *Worker) Init() error {
 	return nil
 }
 
-// Close is safe after a failed Init, which is where it matters: Init creates the
-// emitter before the repo, so a database failure leaves events undelivered and
-// no repo to close.
+// Close is safe after a failed Init: Init creates the emitter before the repo,
+// so a database failure leaves an open NATS connection and no repo.
 func (w *Worker) Close() {
 	if w.repo != nil {
 		w.repo.Close()
 	}
 	if w.eventEmitter != nil {
-		ctx, cancel := context.WithTimeout(context.Background(), events.CloseBudget)
-		defer cancel()
-		w.eventEmitter.Close(ctx)
+		events.CloseWithinBudget(w.eventEmitter)
 	}
 }
 

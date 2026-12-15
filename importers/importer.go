@@ -92,17 +92,14 @@ func (im *BaseImporter) Init() error {
 	return nil
 }
 
-// Close is safe after a failed Init, which is where it matters: Init creates the
-// emitter before the repo, so a database failure leaves events undelivered and
-// no repo to close.
+// Close is safe after a failed Init: Init creates the emitter before the repo,
+// so a database failure leaves an open NATS connection and no repo.
 func (im *BaseImporter) Close() {
 	if im.repo != nil {
 		im.repo.Close()
 	}
 	if im.eventEmitter != nil {
-		ctx, cancel := context.WithTimeout(context.Background(), events.CloseBudget)
-		defer cancel()
-		im.eventEmitter.Close(ctx)
+		events.CloseWithinBudget(im.eventEmitter)
 	}
 }
 

@@ -225,18 +225,25 @@ func (el *EventListener) release(msg jetstream.Msg) {
 	delete(el.held, msg)
 }
 
-// runQueue delivers queued events until quit, then drains the queue and closes
-// done so Close can wait for it.
+// runQueue delivers queued events until quit, then closes done so Close can wait
+// for it. It finishes the event in hand and leaves the rest queued: Close Naks
+// them, so no handler starts while the repo is about to close.
 func (el *EventListener) runQueue() {
 	defer el.doneOnce.Do(func() { close(el.done) })
 
 	for {
+		// Quit first on its own: with events queued both cases below are ready
+		// and select picks at random.
+		select {
+		case <-el.quit:
+			return
+		default:
+		}
+
 		select {
 		case item := <-el.queue:
 			el.recovered("deliver", func() { el.deliver(item) })
 		case <-el.quit:
-			el.recovered("drainQueue", el.drainQueue)
-			slog.Debug("EventListener runner goroutine exit")
 			return
 		}
 	}
@@ -284,45 +291,36 @@ func (el *EventListener) recovered(what string, fn func()) {
 	fn()
 }
 
-// drainQueue delivers what is already buffered and returns. Anything it does not
-// reach is unacknowledged and comes back on the next start.
-func (el *EventListener) drainQueue() {
-	for {
-		select {
-		case item := <-el.queue:
-			el.recovered("deliver", func() { el.deliver(item) })
-		default:
-			return
-		}
-	}
-}
-
 // Close hands back what it can and stops, within CloseGrace. Order matters:
 //
 //  1. close quit, so new arrivals are Nak'ed rather than queued;
 //  2. consumerCtx.Drain, so prefetched messages go through the callback (and
 //     get Nak'ed) instead of being discarded with their AckWait running;
-//  3. wait for the runner, so no handler writes through the repo App.Shutdown
-//     closes next;
-//  4. Nak whatever a racing callback still queued;
-//  5. nc.Drain and wait for the close: the only wait that covers the callbacks,
-//     and it flushes the Naks.
+//  3. wait for the last callback to return, so nothing is queued after step 5;
+//  4. wait for the runner to finish the event in hand, so no handler writes
+//     through the repo App.Shutdown closes next;
+//  5. Nak whatever is still queued;
+//  6. nc.Drain and wait for the close, which flushes the Naks.
 //
-// Called from fatal paths too, so nothing is guaranteed to exist. Known gap: a
-// callback preempted between its quit check and its send can enqueue after
-// step 4; that event returns after ackWait instead of at once. A crash or kill
-// skips Close entirely, and everything held returns after ackWait.
+// Called from fatal paths too, so nothing is guaranteed to exist. A crash or
+// kill skips Close entirely, and everything held returns after ackWait.
 func (el *EventListener) Close() {
 	if el.quit != nil {
 		el.quitOnce.Do(func() { close(el.quit) })
 	}
+
+	deadline := time.Now().Add(runnerShare) // shared by the two waits below
 	if el.consumerCtx != nil {
+		// Taken before Drain: asked for while the last callback is still
+		// running, nats.go can hand back an already closed channel.
+		callbacksDone := el.consumerCtx.Closed()
 		el.consumerCtx.Drain()
+		el.waitFor("consumer drain", callbacksDone, time.Until(deadline))
 	}
 
 	// Only if the runner is up, or nothing will ever close done.
 	if el.runnerStarted && el.done != nil {
-		el.waitFor("runner", el.done, runnerShare)
+		el.waitFor("runner", el.done, time.Until(deadline))
 	}
 
 	el.nakRemaining()
@@ -337,8 +335,8 @@ func (el *EventListener) Close() {
 	}
 }
 
-// waitFor waits on ch for at most grace. Each wait has its own share, so one
-// slow step cannot spend the whole budget and leave the Naks unflushed.
+// waitFor waits on ch for at most grace. The connection drain has its own share,
+// so a slow handler cannot spend the whole budget and leave the Naks unflushed.
 func (el *EventListener) waitFor(what string, ch <-chan struct{}, grace time.Duration) {
 	select {
 	case <-ch:

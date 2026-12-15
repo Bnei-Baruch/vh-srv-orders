@@ -17,11 +17,25 @@ import (
 const DiscountTypeCoupon DiscountType = "coupon"
 
 type couponAuditProps struct {
-	CouponID     int       `json:"coupon_id"`
-	Code         string    `json:"code"`
-	RedemptionID int       `json:"redemption_id"`
-	BenefitEnd   time.Time `json:"benefit_end"`
-	SkipReason   string    `json:"skip_reason,omitempty"`
+	CouponID     int        `json:"coupon_id"`
+	Code         string     `json:"code"`
+	RedemptionID int        `json:"redemption_id"`
+	BenefitEnd   time.Time  `json:"benefit_end"`
+	ChargeOn     *time.Time `json:"charge_on,omitempty"`
+	SkipReason   string     `json:"skip_reason,omitempty"`
+}
+
+// HasCourseCoupon reports whether the coupon charged on chargeOn was evaluated
+// without error: applied, or beaten by a cheaper discount.
+func (e *V2PricingEvaluation) HasCourseCoupon(chargeOn time.Time) bool {
+	for _, d := range e.Discounts {
+		var props couponAuditProps
+		if d.Type == DiscountTypeCoupon && !d.Error && json.Unmarshal(d.Properties, &props) == nil &&
+			props.ChargeOn != nil && props.ChargeOn.Equal(chargeOn) {
+			return true
+		}
+	}
+	return false
 }
 
 // applyCouponDiscounts evaluates every active redemption as an independent
@@ -66,7 +80,7 @@ func applyCouponDiscounts(ctx context.Context, eval *V2PricingEvaluation, redemp
 		eligible := i == bestIdx
 		auditJSON, err := json.Marshal(couponAuditProps{
 			CouponID: r.CouponID, Code: r.Code, RedemptionID: r.RedemptionID,
-			BenefitEnd: r.BenefitEnd, SkipReason: cands[i].skip,
+			BenefitEnd: r.BenefitEnd, ChargeOn: r.ChargeOn.Ptr(), SkipReason: cands[i].skip,
 		})
 		if err != nil {
 			log.Warn("applyCouponDiscounts: failed to marshal audit props",

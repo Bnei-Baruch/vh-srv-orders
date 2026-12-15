@@ -481,6 +481,14 @@ func runBounded(what string, grace time.Duration, step func()) {
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
+		// FatalAfter's recover is on another goroutine and cannot catch this.
+		defer func() {
+			if r := recover(); r != nil {
+				slog.Error("App.Shutdown step panicked, continuing",
+					slog.String("step", what), slog.Any("panic", r))
+				sentry.CurrentHub().Recover(r)
+			}
+		}()
 		step()
 	}()
 

@@ -189,6 +189,30 @@ func TestAStuckStepDoesNotSpendTheNextStepsGrace(t *testing.T) {
 	}
 }
 
+// closeRecordingEmitter records that Shutdown reached it.
+type closeRecordingEmitter struct {
+	events.EventEmitter
+	closes atomic.Int64
+}
+
+func (e *closeRecordingEmitter) Close(context.Context) { e.closes.Add(1) }
+
+// A panic in one step must not kill the process: the steps after it still have
+// data to flush.
+func TestAPanickingStepDoesNotSkipTheNext(t *testing.T) {
+	emitter := new(closeRecordingEmitter)
+	app := App{
+		repoClose:    func() { panic("pool close exploded") },
+		eventEmitter: emitter,
+	}
+
+	app.Shutdown()
+
+	if emitter.closes.Load() != 1 {
+		t.Errorf("the emitter was closed %d times, want once", emitter.closes.Load())
+	}
+}
+
 // Shutdown runs once however many times it is called. A bind failure taking the
 // FatalAfter path while SIGTERM makes Run return had both callers draining at
 // the same time, which closes the emitter twice and reports two failures that

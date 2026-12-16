@@ -27,7 +27,7 @@ cleanup() {
 }
 
 cd ${BASE_DIR} &&
-  ./orders billing start "$@" >>"${LOG_FILE}" 2>&1
+  flock /tmp/billing.lock ./orders billing start "$@" >>"${LOG_FILE}" 2>&1
 
 EXIT_CODE=$?
 
@@ -45,6 +45,8 @@ PAYLOAD_FILE="/tmp/billing_payload_$$.json"
   printf '","type":"text/plain","filename":"billing.log"}]}\n'
 } > "${PAYLOAD_FILE}"
 trap 'rm -f "${PAYLOAD_FILE}"' EXIT
+
+set +x # keep the API key out of the cron output
 
 curl --request POST \
   --url https://api.sendgrid.com/v3/mail/send \

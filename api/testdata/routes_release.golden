@@ -81,6 +81,8 @@ probe PATCH   /v2/order/7                                   -> 204 | X-Route: PA
 full  PATCH   /v2/order/7                                   -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
 probe DELETE  /v2/order/7                                   -> 204 | X-Route: DELETE /v2/order/{id} | request-id: generated
 full  DELETE  /v2/order/7                                   -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe POST    /v2/order/7/cancel-scheduled                  -> 204 | X-Route: POST /v2/order/{id}/cancel-scheduled | request-id: generated
+full  POST    /v2/order/7/cancel-scheduled                  -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
 probe POST    /v2/order/offline                             -> 204 | X-Route: POST /v2/order/offline | request-id: generated
 full  POST    /v2/order/offline                             -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
 probe POST    /v2/order/update_token                        -> 204 | X-Route: POST /v2/order/update_token | request-id: generated
@@ -119,10 +121,14 @@ probe PATCH   /v2/transaction/                              -> 204 | X-Route: PA
 full  PATCH   /v2/transaction/                              -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
 probe GET     /v2/transaction/7                             -> 204 | X-Route: GET /v2/transaction/{id} | request-id: generated
 full  GET     /v2/transaction/7                             -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe POST    /v2/transaction/hold_token                    -> 204 | X-Route: POST /v2/transaction/hold_token | request-id: generated
+full  POST    /v2/transaction/hold_token                    -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
 probe POST    /v2/transaction/new_token                     -> 204 | X-Route: POST /v2/transaction/new_token | request-id: generated
 full  POST    /v2/transaction/new_token                     -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
 probe POST    /v2/transaction/new_token_no_cvv              -> 204 | X-Route: POST /v2/transaction/new_token_no_cvv | request-id: generated
 full  POST    /v2/transaction/new_token_no_cvv              -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe POST    /v2/transaction/scheduled                     -> 204 | X-Route: POST /v2/transaction/scheduled | request-id: generated
+full  POST    /v2/transaction/scheduled                     -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
 probe GET     /checkout/notify                              -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
 probe PUT     /checkout/notify                              -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
 probe PATCH   /checkout/notify                              -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
@@ -385,6 +391,14 @@ probe HEAD    /v2/order/7                                   -> 401 | WWW-Authent
 probe GET     /v2/order/7/                                  -> 301 | Location: /v2/order/7 | Content-Type: text/html; charset=utf-8 | no-request-id | body: <a href="/v2/order/7">Moved Permanently</a>.
 probe OPTIONS /v2/order/7                                   -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
 cors  GET     /v2/order/7                                   -> 204 | X-Route: GET /v2/order/{id} | request-id: generated
+probe GET     /v2/order/7/cancel-scheduled                  -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe PUT     /v2/order/7/cancel-scheduled                  -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe PATCH   /v2/order/7/cancel-scheduled                  -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe DELETE  /v2/order/7/cancel-scheduled                  -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe HEAD    /v2/order/7/cancel-scheduled                  -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe POST    /v2/order/7/cancel-scheduled/                 -> 307 | Location: /v2/order/7/cancel-scheduled | no-request-id
+probe OPTIONS /v2/order/7/cancel-scheduled                  -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+cors  POST    /v2/order/7/cancel-scheduled                  -> 204 | X-Route: POST /v2/order/{id}/cancel-scheduled | request-id: generated
 probe GET     /v2/order/offline                             -> 204 | X-Route: GET /v2/order/{id} | request-id: generated
 probe PUT     /v2/order/offline                             -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
 probe PATCH   /v2/order/offline                             -> 204 | X-Route: PATCH /v2/order/{id} | request-id: generated
@@ -513,6 +527,14 @@ probe HEAD    /v2/transaction/7                             -> 401 | WWW-Authent
 probe GET     /v2/transaction/7/                            -> 301 | Location: /v2/transaction/7 | Content-Type: text/html; charset=utf-8 | no-request-id | body: <a href="/v2/transaction/7">Moved Permanently</a>.
 probe OPTIONS /v2/transaction/7                             -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
 cors  GET     /v2/transaction/7                             -> 204 | X-Route: GET /v2/transaction/{id} | request-id: generated
+probe GET     /v2/transaction/hold_token                    -> 204 | X-Route: GET /v2/transaction/{id} | request-id: generated
+probe PUT     /v2/transaction/hold_token                    -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe PATCH   /v2/transaction/hold_token                    -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe DELETE  /v2/transaction/hold_token                    -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe HEAD    /v2/transaction/hold_token                    -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe POST    /v2/transaction/hold_token/                   -> 307 | Location: /v2/transaction/hold_token | no-request-id
+probe OPTIONS /v2/transaction/hold_token                    -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+cors  POST    /v2/transaction/hold_token                    -> 204 | X-Route: POST /v2/transaction/hold_token | request-id: generated
 probe GET     /v2/transaction/new_token                     -> 204 | X-Route: GET /v2/transaction/{id} | request-id: generated
 probe PUT     /v2/transaction/new_token                     -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
 probe PATCH   /v2/transaction/new_token                     -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
@@ -529,6 +551,14 @@ probe HEAD    /v2/transaction/new_token_no_cvv              -> 401 | WWW-Authent
 probe POST    /v2/transaction/new_token_no_cvv/             -> 307 | Location: /v2/transaction/new_token_no_cvv | no-request-id
 probe OPTIONS /v2/transaction/new_token_no_cvv              -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
 cors  POST    /v2/transaction/new_token_no_cvv              -> 204 | X-Route: POST /v2/transaction/new_token_no_cvv | request-id: generated
+probe GET     /v2/transaction/scheduled                     -> 204 | X-Route: GET /v2/transaction/{id} | request-id: generated
+probe PUT     /v2/transaction/scheduled                     -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe PATCH   /v2/transaction/scheduled                     -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe DELETE  /v2/transaction/scheduled                     -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe HEAD    /v2/transaction/scheduled                     -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+probe POST    /v2/transaction/scheduled/                    -> 307 | Location: /v2/transaction/scheduled | no-request-id
+probe OPTIONS /v2/transaction/scheduled                     -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
+cors  POST    /v2/transaction/scheduled                     -> 204 | X-Route: POST /v2/transaction/scheduled | request-id: generated
 full  GET     /                                             -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
 full  GET     /nope                                         -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated
 full  POST    /nope                                         -> 401 | WWW-Authenticate: Bearer realm="main" | request-id: generated

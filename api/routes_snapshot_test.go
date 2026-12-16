@@ -184,6 +184,7 @@ var snapshotRoutes = []routeCase{
 	{"GET", "/v2/order/7", guardAuth},
 	{"PATCH", "/v2/order/7", guardAuth},
 	{"DELETE", "/v2/order/7", guardAuth},
+	{"POST", "/v2/order/7/cancel-scheduled", guardAuth},
 	{"POST", "/v2/order/offline", guardAuth},
 	{"POST", "/v2/order/update_token", guardAuth},
 	{"GET", "/v2/orders", guardAuth},
@@ -203,8 +204,10 @@ var snapshotRoutes = []routeCase{
 	{"POST", "/v2/transaction/", guardAuth},
 	{"PATCH", "/v2/transaction/", guardAuth},
 	{"GET", "/v2/transaction/7", guardAuth},
+	{"POST", "/v2/transaction/hold_token", guardAuth},
 	{"POST", "/v2/transaction/new_token", guardAuth},
 	{"POST", "/v2/transaction/new_token_no_cvv", guardAuth},
+	{"POST", "/v2/transaction/scheduled", guardAuth},
 }
 
 // snapshotPaths is each distinct path in snapshotRoutes, in first-seen order.

@@ -392,103 +392,103 @@ api.checkoutNotification json [application/json] {"reference":[1],"user_key":"x"
 
 api.couponCreateReq json [application/json] 
   err: EOF
-  value: {"prefix":"","description":null,"type":"","properties":null,"redeem_from":"","redeem_until":"","benefit_start":"","benefit_end":"","benefit_months":null,"countries":null,"max_redemptions":0}
+  value: {"prefix":"","description":null,"type":"","properties":null,"redeem_from":"","redeem_until":"","benefit_start":"","benefit_end":"","benefit_months":null,"countries":null,"max_redemptions":0,"charge_on":""}
 
 api.couponCreateReq json [application/json] {}
   err: Key: 'couponCreateReq.Prefix' Error:Field validation for 'Prefix' failed on the 'required' tag\nKey: 'couponCreateReq.Type' Error:Field validation for 'Type' failed on the 'required' tag\nKey: 'couponCreateReq.MaxRedemptions' Error:Field validation for 'MaxRedemptions' failed on the 'required' tag
-  value: {"prefix":"","description":null,"type":"","properties":null,"redeem_from":"","redeem_until":"","benefit_start":"","benefit_end":"","benefit_months":null,"countries":null,"max_redemptions":0}
+  value: {"prefix":"","description":null,"type":"","properties":null,"redeem_from":"","redeem_until":"","benefit_start":"","benefit_end":"","benefit_months":null,"countries":null,"max_redemptions":0,"charge_on":""}
 
 api.couponCreateReq json [application/json] null
   err: Key: 'couponCreateReq.Prefix' Error:Field validation for 'Prefix' failed on the 'required' tag\nKey: 'couponCreateReq.Type' Error:Field validation for 'Type' failed on the 'required' tag\nKey: 'couponCreateReq.MaxRedemptions' Error:Field validation for 'MaxRedemptions' failed on the 'required' tag
-  value: {"prefix":"","description":null,"type":"","properties":null,"redeem_from":"","redeem_until":"","benefit_start":"","benefit_end":"","benefit_months":null,"countries":null,"max_redemptions":0}
+  value: {"prefix":"","description":null,"type":"","properties":null,"redeem_from":"","redeem_until":"","benefit_start":"","benefit_end":"","benefit_months":null,"countries":null,"max_redemptions":0,"charge_on":""}
 
 api.couponCreateReq json [application/json] []
   err: json: cannot unmarshal array into Go value of type api.couponCreateReq
-  value: {"prefix":"","description":null,"type":"","properties":null,"redeem_from":"","redeem_until":"","benefit_start":"","benefit_end":"","benefit_months":null,"countries":null,"max_redemptions":0}
+  value: {"prefix":"","description":null,"type":"","properties":null,"redeem_from":"","redeem_until":"","benefit_start":"","benefit_end":"","benefit_months":null,"countries":null,"max_redemptions":0,"charge_on":""}
 
 api.couponCreateReq json [application/json] {
   err: unexpected EOF
-  value: {"prefix":"","description":null,"type":"","properties":null,"redeem_from":"","redeem_until":"","benefit_start":"","benefit_end":"","benefit_months":null,"countries":null,"max_redemptions":0}
+  value: {"prefix":"","description":null,"type":"","properties":null,"redeem_from":"","redeem_until":"","benefit_start":"","benefit_end":"","benefit_months":null,"countries":null,"max_redemptions":0,"charge_on":""}
 
 api.couponCreateReq json [application/json] {"unknown_field":1}
   err: Key: 'couponCreateReq.Prefix' Error:Field validation for 'Prefix' failed on the 'required' tag\nKey: 'couponCreateReq.Type' Error:Field validation for 'Type' failed on the 'required' tag\nKey: 'couponCreateReq.MaxRedemptions' Error:Field validation for 'MaxRedemptions' failed on the 'required' tag
-  value: {"prefix":"","description":null,"type":"","properties":null,"redeem_from":"","redeem_until":"","benefit_start":"","benefit_end":"","benefit_months":null,"countries":null,"max_redemptions":0}
+  value: {"prefix":"","description":null,"type":"","properties":null,"redeem_from":"","redeem_until":"","benefit_start":"","benefit_end":"","benefit_months":null,"countries":null,"max_redemptions":0,"charge_on":""}
 
 api.couponCreateReq json [application/json] {"max_redemptions":1,"prefix":"x","type":"x"}
   err: <nil>
-  value: {"prefix":"x","description":null,"type":"x","properties":null,"redeem_from":"","redeem_until":"","benefit_start":"","benefit_end":"","benefit_months":null,"countries":null,"max_redemptions":1}
+  value: {"prefix":"x","description":null,"type":"x","properties":null,"redeem_from":"","redeem_until":"","benefit_start":"","benefit_end":"","benefit_months":null,"countries":null,"max_redemptions":1,"charge_on":""}
 
 api.couponCreateReq json [application/json] "a string"
   err: json: cannot unmarshal string into Go value of type api.couponCreateReq
-  value: {"prefix":"","description":null,"type":"","properties":null,"redeem_from":"","redeem_until":"","benefit_start":"","benefit_end":"","benefit_months":null,"countries":null,"max_redemptions":0}
+  value: {"prefix":"","description":null,"type":"","properties":null,"redeem_from":"","redeem_until":"","benefit_start":"","benefit_end":"","benefit_months":null,"countries":null,"max_redemptions":0,"charge_on":""}
 
 api.couponCreateReq json [application/json] {"max_redemptions":1,"type":"x"}
   err: Key: 'couponCreateReq.Prefix' Error:Field validation for 'Prefix' failed on the 'required' tag
-  value: {"prefix":"","description":null,"type":"x","properties":null,"redeem_from":"","redeem_until":"","benefit_start":"","benefit_end":"","benefit_months":null,"countries":null,"max_redemptions":1}
+  value: {"prefix":"","description":null,"type":"x","properties":null,"redeem_from":"","redeem_until":"","benefit_start":"","benefit_end":"","benefit_months":null,"countries":null,"max_redemptions":1,"charge_on":""}
 
 api.couponCreateReq json [application/json] {"max_redemptions":1,"prefix":"","type":"x"}
   err: Key: 'couponCreateReq.Prefix' Error:Field validation for 'Prefix' failed on the 'required' tag
-  value: {"prefix":"","description":null,"type":"x","properties":null,"redeem_from":"","redeem_until":"","benefit_start":"","benefit_end":"","benefit_months":null,"countries":null,"max_redemptions":1}
+  value: {"prefix":"","description":null,"type":"x","properties":null,"redeem_from":"","redeem_until":"","benefit_start":"","benefit_end":"","benefit_months":null,"countries":null,"max_redemptions":1,"charge_on":""}
 
 api.couponCreateReq json [application/json] {"max_redemptions":1,"prefix":[1],"type":"x"}
   err: json: cannot unmarshal array into Go struct field couponCreateReq.prefix of type string
-  value: {"prefix":"","description":null,"type":"x","properties":null,"redeem_from":"","redeem_until":"","benefit_start":"","benefit_end":"","benefit_months":null,"countries":null,"max_redemptions":1}
+  value: {"prefix":"","description":null,"type":"x","properties":null,"redeem_from":"","redeem_until":"","benefit_start":"","benefit_end":"","benefit_months":null,"countries":null,"max_redemptions":1,"charge_on":""}
 
 api.couponCreateReq json [application/json] {"max_redemptions":1,"prefix":"x"}
   err: Key: 'couponCreateReq.Type' Error:Field validation for 'Type' failed on the 'required' tag
-  value: {"prefix":"x","description":null,"type":"","properties":null,"redeem_from":"","redeem_until":"","benefit_start":"","benefit_end":"","benefit_months":null,"countries":null,"max_redemptions":1}
+  value: {"prefix":"x","description":null,"type":"","properties":null,"redeem_from":"","redeem_until":"","benefit_start":"","benefit_end":"","benefit_months":null,"countries":null,"max_redemptions":1,"charge_on":""}
 
 api.couponCreateReq json [application/json] {"max_redemptions":1,"prefix":"x","type":""}
   err: Key: 'couponCreateReq.Type' Error:Field validation for 'Type' failed on the 'required' tag
-  value: {"prefix":"x","description":null,"type":"","properties":null,"redeem_from":"","redeem_until":"","benefit_start":"","benefit_end":"","benefit_months":null,"countries":null,"max_redemptions":1}
+  value: {"prefix":"x","description":null,"type":"","properties":null,"redeem_from":"","redeem_until":"","benefit_start":"","benefit_end":"","benefit_months":null,"countries":null,"max_redemptions":1,"charge_on":""}
 
 api.couponCreateReq json [application/json] {"max_redemptions":1,"prefix":"x","type":[1]}
   err: json: cannot unmarshal array into Go struct field couponCreateReq.type of type string
-  value: {"prefix":"x","description":null,"type":"","properties":null,"redeem_from":"","redeem_until":"","benefit_start":"","benefit_end":"","benefit_months":null,"countries":null,"max_redemptions":1}
+  value: {"prefix":"x","description":null,"type":"","properties":null,"redeem_from":"","redeem_until":"","benefit_start":"","benefit_end":"","benefit_months":null,"countries":null,"max_redemptions":1,"charge_on":""}
 
 api.couponCreateReq json [application/json] {"prefix":"x","type":"x"}
   err: Key: 'couponCreateReq.MaxRedemptions' Error:Field validation for 'MaxRedemptions' failed on the 'required' tag
-  value: {"prefix":"x","description":null,"type":"x","properties":null,"redeem_from":"","redeem_until":"","benefit_start":"","benefit_end":"","benefit_months":null,"countries":null,"max_redemptions":0}
+  value: {"prefix":"x","description":null,"type":"x","properties":null,"redeem_from":"","redeem_until":"","benefit_start":"","benefit_end":"","benefit_months":null,"countries":null,"max_redemptions":0,"charge_on":""}
 
 api.couponCreateReq json [application/json] {"max_redemptions":0,"prefix":"x","type":"x"}
   err: Key: 'couponCreateReq.MaxRedemptions' Error:Field validation for 'MaxRedemptions' failed on the 'required' tag
-  value: {"prefix":"x","description":null,"type":"x","properties":null,"redeem_from":"","redeem_until":"","benefit_start":"","benefit_end":"","benefit_months":null,"countries":null,"max_redemptions":0}
+  value: {"prefix":"x","description":null,"type":"x","properties":null,"redeem_from":"","redeem_until":"","benefit_start":"","benefit_end":"","benefit_months":null,"countries":null,"max_redemptions":0,"charge_on":""}
 
 api.couponCreateReq json [application/json] {"max_redemptions":[1],"prefix":"x","type":"x"}
   err: json: cannot unmarshal array into Go struct field couponCreateReq.max_redemptions of type int
-  value: {"prefix":"x","description":null,"type":"x","properties":null,"redeem_from":"","redeem_until":"","benefit_start":"","benefit_end":"","benefit_months":null,"countries":null,"max_redemptions":0}
+  value: {"prefix":"x","description":null,"type":"x","properties":null,"redeem_from":"","redeem_until":"","benefit_start":"","benefit_end":"","benefit_months":null,"countries":null,"max_redemptions":0,"charge_on":""}
 
 api.couponUpdateReq json [application/json] 
   err: EOF
-  value: {"description":null,"enabled":null,"countries":null,"redeem_until":null,"max_redemptions":null,"code":null,"type":null,"properties":null,"benefit_start":null,"benefit_end":null,"benefit_months":null}
+  value: {"description":null,"enabled":null,"countries":null,"redeem_until":null,"max_redemptions":null,"code":null,"type":null,"properties":null,"benefit_start":null,"benefit_end":null,"benefit_months":null,"charge_on":null}
 
 api.couponUpdateReq json [application/json] {}
   err: <nil>
-  value: {"description":null,"enabled":null,"countries":null,"redeem_until":null,"max_redemptions":null,"code":null,"type":null,"properties":null,"benefit_start":null,"benefit_end":null,"benefit_months":null}
+  value: {"description":null,"enabled":null,"countries":null,"redeem_until":null,"max_redemptions":null,"code":null,"type":null,"properties":null,"benefit_start":null,"benefit_end":null,"benefit_months":null,"charge_on":null}
 
 api.couponUpdateReq json [application/json] null
   err: <nil>
-  value: {"description":null,"enabled":null,"countries":null,"redeem_until":null,"max_redemptions":null,"code":null,"type":null,"properties":null,"benefit_start":null,"benefit_end":null,"benefit_months":null}
+  value: {"description":null,"enabled":null,"countries":null,"redeem_until":null,"max_redemptions":null,"code":null,"type":null,"properties":null,"benefit_start":null,"benefit_end":null,"benefit_months":null,"charge_on":null}
 
 api.couponUpdateReq json [application/json] []
   err: json: cannot unmarshal array into Go value of type api.couponUpdateReq
-  value: {"description":null,"enabled":null,"countries":null,"redeem_until":null,"max_redemptions":null,"code":null,"type":null,"properties":null,"benefit_start":null,"benefit_end":null,"benefit_months":null}
+  value: {"description":null,"enabled":null,"countries":null,"redeem_until":null,"max_redemptions":null,"code":null,"type":null,"properties":null,"benefit_start":null,"benefit_end":null,"benefit_months":null,"charge_on":null}
 
 api.couponUpdateReq json [application/json] {
   err: unexpected EOF
-  value: {"description":null,"enabled":null,"countries":null,"redeem_until":null,"max_redemptions":null,"code":null,"type":null,"properties":null,"benefit_start":null,"benefit_end":null,"benefit_months":null}
+  value: {"description":null,"enabled":null,"countries":null,"redeem_until":null,"max_redemptions":null,"code":null,"type":null,"properties":null,"benefit_start":null,"benefit_end":null,"benefit_months":null,"charge_on":null}
 
 api.couponUpdateReq json [application/json] {"unknown_field":1}
   err: <nil>
-  value: {"description":null,"enabled":null,"countries":null,"redeem_until":null,"max_redemptions":null,"code":null,"type":null,"properties":null,"benefit_start":null,"benefit_end":null,"benefit_months":null}
+  value: {"description":null,"enabled":null,"countries":null,"redeem_until":null,"max_redemptions":null,"code":null,"type":null,"properties":null,"benefit_start":null,"benefit_end":null,"benefit_months":null,"charge_on":null}
 
 api.couponUpdateReq json [application/json] {}
   err: <nil>
-  value: {"description":null,"enabled":null,"countries":null,"redeem_until":null,"max_redemptions":null,"code":null,"type":null,"properties":null,"benefit_start":null,"benefit_end":null,"benefit_months":null}
+  value: {"description":null,"enabled":null,"countries":null,"redeem_until":null,"max_redemptions":null,"code":null,"type":null,"properties":null,"benefit_start":null,"benefit_end":null,"benefit_months":null,"charge_on":null}
 
 api.couponUpdateReq json [application/json] "a string"
   err: json: cannot unmarshal string into Go value of type api.couponUpdateReq
-  value: {"description":null,"enabled":null,"countries":null,"redeem_until":null,"max_redemptions":null,"code":null,"type":null,"properties":null,"benefit_start":null,"benefit_end":null,"benefit_months":null}
+  value: {"description":null,"enabled":null,"countries":null,"redeem_until":null,"max_redemptions":null,"code":null,"type":null,"properties":null,"benefit_start":null,"benefit_end":null,"benefit_months":null,"charge_on":null}
 
 api.codeBody (redeem) json [application/json] 
   err: EOF

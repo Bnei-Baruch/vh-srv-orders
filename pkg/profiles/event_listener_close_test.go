@@ -61,9 +61,8 @@ func newListener() *EventListener {
 	}
 }
 
-// Close is meant for the server's shutdown (not wired at this commit), which
-// fatal paths reach too — including the one where Run itself failed. None of
-// the fields it touches exist then.
+// Close is called from api.App.Shutdown, which the fatal paths reach — including
+// the one where Run itself failed. None of the fields it touches exist then.
 func TestCloseBeforeRun(t *testing.T) {
 	new(EventListener).Close()
 }
@@ -81,7 +80,7 @@ func waitUntil(t *testing.T, what string, condition func() bool) {
 	}
 }
 
-// Close waits for the event being handled, because the shutdown that calls it
+// Close waits for the event being handled, because App.Shutdown
 // closes the repo next and handlers write through it. Events still queued are
 // handed back, not handled: each can take longer than the whole budget.
 func TestCloseFinishesTheEventInHandAndHandsBackTheRest(t *testing.T) {

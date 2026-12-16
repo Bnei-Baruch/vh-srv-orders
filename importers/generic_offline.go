@@ -39,7 +39,7 @@ func (im *GenericOfflineImporter) Import() error {
 	if err != nil {
 		return fmt.Errorf("importer.getSheetValues: %w", err)
 	}
-	slog.Info("importer.getSheetValues", slog.Int("count", len(sheetValues)), slog.Int("dropped", dropped))
+	slog.Info("importer.getSheetValues", slog.Int("count", len(sheetValues)))
 	reportDroppedRows(im, dropped, len(sheetValues))
 
 	newOrders := 0
@@ -95,19 +95,16 @@ func (im *GenericOfflineImporter) getSheetValues() ([]*GenericOrder, int, error)
 // row is logged and skipped, never fatal.
 func parseGenericRows(values [][]any) ([]*GenericOrder, int) {
 	orders := make([]*GenericOrder, 0)
-	if len(values) == 0 {
-		return orders, 0
-	}
 
 	dropped := 0
-	for i, row := range values[1:] {
-		sheetRow := i + 2 // the header is row 1
-		if blankRow(row) {
+	for i, row := range values {
+		sheetRow := i + 1
+		if i == 0 || blankRow(row) { // row 1 is the header
 			continue
 		}
 
-		// GetAccount with an empty email returns the newest account without
-		// one, which would bill this order to an unrelated person.
+		// GetAccount with an empty email matches whichever account was stored
+		// with an empty one, which would bill this order to an unrelated person.
 		email := cell(row, 0)
 		if email == "" {
 			slog.Warn("malformed row", slog.Int("row", sheetRow), slog.String("column", "email"), slog.String("reason", "empty"))

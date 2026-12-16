@@ -124,3 +124,29 @@ func TestBenefitWindow_FixedCopiesDates(t *testing.T) {
 	assert.Equal(t, start, gotStart)
 	assert.Equal(t, end, gotEnd)
 }
+
+func TestValidate_ChargeOn_RequiresBenefitMonths(t *testing.T) {
+	chargeOn := time.Now().AddDate(0, 1, 0)
+	start, end := time.Now(), time.Now().AddDate(0, 3, 0)
+	f := Fields{Type: TypePercent, DiscountPct: ptrF(50), BenefitStart: &start, BenefitEnd: &end,
+		RedeemUntil: time.Now(), MaxRedemptions: 25, ChargeOn: &chargeOn}
+	assert.ErrorContains(t, Validate(f), "charge_on requires benefit_months")
+}
+
+func TestValidate_ChargeOn_RedeemUntilMustNotPassIt(t *testing.T) {
+	chargeOn := time.Now().AddDate(0, 1, 0)
+	f := Fields{Type: TypePercent, DiscountPct: ptrF(50), BenefitMonths: ptrI(3),
+		RedeemUntil: chargeOn, MaxRedemptions: 25, ChargeOn: &chargeOn}
+	require.NoError(t, Validate(f), "redeeming up to the charge moment is allowed")
+
+	f.RedeemUntil = chargeOn.Add(time.Second)
+	assert.ErrorContains(t, Validate(f), "redeem_until must be before charge_on")
+}
+
+// Case 6: a 1-month coupon may charge late in a short month.
+func TestValidate_ChargeOn_LateInShortMonth(t *testing.T) {
+	chargeOn := time.Date(2027, 2, 20, 0, 0, 0, 0, time.UTC)
+	f := Fields{Type: TypePercent, DiscountPct: ptrF(50), BenefitMonths: ptrI(1),
+		RedeemUntil: time.Now(), MaxRedemptions: 25, ChargeOn: &chargeOn}
+	assert.NoError(t, Validate(f))
+}

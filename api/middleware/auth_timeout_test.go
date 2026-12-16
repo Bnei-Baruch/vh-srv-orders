@@ -61,7 +61,7 @@ func unsignedToken(issuer string) string {
 func TestFailoverOIDCTokenVerifier_KeyFetchThatNeverAnswersIsRetried(t *testing.T) {
 	server, keyFetches := hangingIssuer(t, false)
 
-	verifier, err := NewFailoverOIDCTokenVerifier(server.URL)
+	verifier, err := NewFailoverOIDCTokenVerifier(context.Background(), server.URL)
 	require.NoError(t, err)
 
 	token := unsignedToken(server.URL)
@@ -82,7 +82,7 @@ func TestFailoverOIDCTokenVerifier_DiscoveryThatNeverAnswersFails(t *testing.T) 
 	server, _ := hangingIssuer(t, true)
 
 	start := time.Now()
-	_, err := NewFailoverOIDCTokenVerifier(server.URL)
+	_, err := NewFailoverOIDCTokenVerifier(context.Background(), server.URL)
 	assert.Error(t, err)
 	assert.Less(t, time.Since(start), 5*time.Second)
 

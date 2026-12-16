@@ -622,6 +622,7 @@ type Coupon struct {
 	BenefitMonths  null.Int    `json:"benefit_months"`
 	Countries      []string    `json:"countries"`
 	MaxRedemptions int         `json:"max_redemptions"`
+	ChargeOn       null.Time   `json:"charge_on"` // pay-at-course-end: first charge day
 	CreatedAt      time.Time   `json:"created_at"`
 	UpdatedAt      time.Time   `json:"updated_at"`
 }
@@ -648,12 +649,15 @@ type CouponRedemption struct {
 	BenefitStart time.Time `json:"benefit_start"`
 	BenefitEnd   time.Time `json:"benefit_end"`
 	RevokedAt    null.Time `json:"revoked_at"`
+	ChargeOn     null.Time `json:"-"` // set by RedeemCoupon only; the redeem response renders it as a day
 }
 
-// CouponRedemptionDetail is a redemption joined with the member's email (admin view).
+// CouponRedemptionDetail is a redemption joined with the member's name and email (admin view).
 type CouponRedemptionDetail struct {
 	CouponRedemption
-	Email string `json:"email"`
+	Email     string `json:"email"`
+	FirstName string `json:"first_name"`
+	LastName  string `json:"last_name"`
 }
 
 // MyCoupon is a caller's active/upcoming redemption for the /mine endpoint.
@@ -673,6 +677,7 @@ type ActiveCouponRedemption struct {
 	Type         string
 	Properties   null.JSON
 	BenefitEnd   time.Time
+	ChargeOn     null.Time // set on a pay-at-course-end coupon
 }
 
 type OperationReq struct {

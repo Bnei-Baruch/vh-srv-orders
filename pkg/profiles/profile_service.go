@@ -32,6 +32,7 @@ type ProfileServiceAPI struct {
 func NewProfileServiceAPI(tokenSource keycloak.TokenSource) *ProfileServiceAPI {
 	client := resty.New()
 	client.SetBaseURL(common.Config.ProfileServiceUrl)
+	// The listener's shutdown waits on handlers that call through here.
 	client.SetTimeout(requestTimeout)
 	client.SetHeaders(map[string]string{
 		"Content-Type": "application/json",

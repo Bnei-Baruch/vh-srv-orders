@@ -3,6 +3,7 @@ package importers
 import (
 	"fmt"
 	"strconv"
+	"strings"
 )
 
 // cell reads one cell of a sheet row. The Sheets API omits trailing empty
@@ -11,14 +12,15 @@ import (
 // default FORMATTED_VALUE render, so cells arrive as strings; the float64 case
 // covers UNFORMATTED_VALUE, which returns numbers as float64. It uses 'f'
 // formatting because fmt.Sprint's %g turns 1e6 into "1e+06", which strconv
-// then rejects.
+// then rejects. Text is trimmed, so a cell holding only spaces is empty to every
+// guard that checks for "".
 func cell(row []any, i int) string {
 	if i >= len(row) || row[i] == nil {
 		return ""
 	}
 	switch v := row[i].(type) {
 	case string:
-		return v
+		return strings.TrimSpace(v)
 	case float64:
 		return strconv.FormatFloat(v, 'f', -1, 64)
 	default:

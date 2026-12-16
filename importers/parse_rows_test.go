@@ -11,7 +11,7 @@ import (
 
 var genericHeader = []any{"email", "amount", "currency", "qty", "ts", "method", "comment"}
 
-// values[1:] used to panic on a sheet with no rows at all.
+// A sheet with no rows at all used to panic.
 func TestParseGenericRows_EmptySheetDoesNotPanic(t *testing.T) {
 	for _, values := range [][][]any{nil, {}} {
 		orders, dropped := parseGenericRows(values)
@@ -148,6 +148,7 @@ func TestParseGenericRows_BlankSpacerRowsAreNotDrops(t *testing.T) {
 		{"a@example.com", "12.50", "USD", "1", "2026-01-01 10:00:00", "cash"},
 		{},
 		{"", "", "", "", "", "", ""},
+		{" ", "", "\t"},
 		{"b@example.com", "5.00", "EUR", "2", "2026-01-01 11:00:00", "cash"},
 	})
 	require.Len(t, orders, 2)
@@ -160,6 +161,17 @@ func TestParseGenericRows_SkipsRowWithNoEmail(t *testing.T) {
 		genericHeader,
 		{"", "5.00", "USD", "1", "2026-01-01 10:00:00", "cash"},
 		{"ok@example.com", "1.00", "USD", "1", "2026-01-01 10:00:00", "cash"},
+	})
+	require.Len(t, orders, 1)
+	assert.Equal(t, 1, dropped)
+	assert.Equal(t, "ok@example.com", orders[0].Email)
+}
+
+func TestParseGenericRows_SpacesOnlyEmailIsNoEmail(t *testing.T) {
+	orders, dropped := parseGenericRows([][]any{
+		genericHeader,
+		{" ", "5.00", "USD", "1", "2026-01-01 10:00:00", "cash"},
+		{" ok@example.com ", "1.00", "USD", "1", "2026-01-01 10:00:00", "cash"},
 	})
 	require.Len(t, orders, 1)
 	assert.Equal(t, 1, dropped)
@@ -199,6 +211,16 @@ func TestParseRobokasaRows_DropsRowWithNoOrderID(t *testing.T) {
 	orders, dropped := parseRobokasaRows([][]any{
 		{"rb-1", "a@example.com", "12.50", "2026-01-01 10:00:00"},
 		{"", "b@example.com", "5.00", "2026-01-01 11:00:00"},
+	})
+	require.Len(t, orders, 1)
+	assert.Equal(t, "rb-1", orders[0].OrderID)
+	assert.Equal(t, 1, dropped)
+}
+
+func TestParseRobokasaRows_SpacesOnlyOrderIDIsNoOrderID(t *testing.T) {
+	orders, dropped := parseRobokasaRows([][]any{
+		{"rb-1 ", "a@example.com", "12.50", "2026-01-01 10:00:00"},
+		{" ", "b@example.com", "5.00", "2026-01-01 11:00:00"},
 	})
 	require.Len(t, orders, 1)
 	assert.Equal(t, "rb-1", orders[0].OrderID)

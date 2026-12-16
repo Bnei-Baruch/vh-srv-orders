@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log/slog"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/aarondl/null/v9"
@@ -40,7 +41,7 @@ func (im *RobokasaImporter) Import() error {
 	if err != nil {
 		return fmt.Errorf("importer.getSheetValues: %w", err)
 	}
-	slog.Info("importer.getSheetValues", slog.Int("count", len(sheetValues)), slog.Int("dropped", dropped))
+	slog.Info("importer.getSheetValues", slog.Int("count", len(sheetValues)))
 	reportDroppedRows(im, dropped, len(sheetValues))
 
 	var existingPayments map[string]*repo.OfflinePayment
@@ -126,7 +127,8 @@ func parseRobokasaRows(values [][]any) ([]*RobokasaOrder, int) {
 			continue
 		}
 
-		// An empty email would attach the order to the newest account without one.
+		// An empty email would attach the order to whichever account was stored
+		// with an empty one.
 		if order.Email == "" {
 			slog.Warn("malformed row", slog.Int("row", sheetRow), slog.String("column", "email"), slog.String("reason", "empty"))
 			dropped++
@@ -182,7 +184,9 @@ func (im *RobokasaImporter) getExistingPayments() (map[string]*repo.OfflinePayme
 				continue
 			}
 
-			byRobokasaID[rID.(string)] = payment
+			// cell() trims sheet ids; ids stored before it did may carry spaces,
+			// and an untrimmed key would import those orders again.
+			byRobokasaID[strings.TrimSpace(rID.(string))] = payment
 		}
 
 		page++

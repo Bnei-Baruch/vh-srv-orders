@@ -309,3 +309,25 @@ func TestExistingSpecials_IndexesWhatTheRepoReturns(t *testing.T) {
 	require.NoError(t, err)
 	assert.True(t, keys.has(sheetRecord("a@example.com", "kc-1")))
 }
+
+// cell() trims the sheet side. A special stored with stray spaces before that
+// must still match its row, or the next run grants it again.
+func TestSpecialKeys_StoredCategoryWithSpacesMatchesTheSheetRow(t *testing.T) {
+	day := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	keys := make(specialKeys)
+	keys.addExisting(&repo.Special{
+		Email:       null.StringFrom("a@example.com"),
+		StartDate:   null.TimeFrom(day),
+		EndDate:     null.TimeFrom(day.AddDate(0, 1, 0)),
+		Category:    null.StringFrom("discount "),
+		SubCategory: null.StringFrom(" rav"),
+	})
+
+	records, dropped := parseSpecialRows([][]any{
+		{"email", "keycloak_id", "start", "end", "category", "sub"},
+		{"a@example.com", "", "2026-01-01", "2026-02-01", "discount ", " rav"},
+	})
+	require.Len(t, records, 1)
+	assert.Zero(t, dropped)
+	assert.True(t, keys.has(records[0]))
+}

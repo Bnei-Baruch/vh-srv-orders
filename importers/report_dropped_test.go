@@ -23,6 +23,9 @@ func (t *captureTransport) Close()                                {}
 
 func withCapturedSentry(t *testing.T) *captureTransport {
 	t.Helper()
+	prev := sentry.CurrentHub().Client()
+	t.Cleanup(func() { sentry.CurrentHub().BindClient(prev) })
+
 	transport := &captureTransport{}
 	require.NoError(t, sentry.Init(sentry.ClientOptions{Transport: transport}))
 	return transport

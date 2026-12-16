@@ -4,6 +4,7 @@ import (
 	"context"
 	"testing"
 
+	"github.com/aarondl/null/v9"
 	"github.com/jackc/pgx/v5"
 	uuid "github.com/satori/go.uuid"
 	"github.com/stretchr/testify/assert"
@@ -64,4 +65,24 @@ func TestGetOrCreateAccount_ResolvesByKeyWhenEmailMisses(t *testing.T) {
 	id, err := im.getOrCreateAccount(ctx, email)
 	require.NoError(t, err)
 	assert.Equal(t, 42, id)
+}
+
+// Sheet ids are trimmed when read. An id stored with a space before that must
+// still match its sheet row, or the order is imported a second time.
+func TestRobokasaExistingPayments_StoredIDWithSpacesMatchesTheSheetRow(t *testing.T) {
+	ordersRepo := mocks.NewMockOrdersRepository(t)
+	im := &RobokasaImporter{BaseImporter: BaseImporter{repo: ordersRepo}}
+
+	stored := &repo.OfflinePayment{ID: 7}
+	stored.Properties = null.JSONFrom([]byte(`{"` + common.OfflinePaymentPropertiesRobokasaID + `":"123 "}`))
+	ordersRepo.EXPECT().
+		GetOfflinePayments(mock.Anything, 0, 1000, common.OfflinePaymentMethodRobokasa, "asc").
+		Return([]*repo.OfflinePayment{stored}, nil)
+
+	existing, err := im.getExistingPayments()
+	require.NoError(t, err)
+
+	rows, _ := parseRobokasaRows([][]any{{"123 ", "a@example.com", "12.50", "2026-01-01 10:00:00"}})
+	require.Len(t, rows, 1)
+	assert.Contains(t, existing, rows[0].OrderID)
 }

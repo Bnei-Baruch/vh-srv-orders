@@ -21,8 +21,7 @@ import (
 // minutes. The slowest handlers are the payment page call, bounded at 30s
 // (pelecard.pageRequestTimeout), and the monthly price, which makes a few
 // Priority requests of up to 30s each and calls the accounting service and
-// vh-srv-profile. Those last two clients set no timeout of their own, so this
-// is also what bounds a request stuck waiting on either.
+// vh-srv-profile.
 //
 // IdleTimeout closes keep-alive connections nobody is using.
 func newServer(addr string, handler http.Handler) *http.Server {

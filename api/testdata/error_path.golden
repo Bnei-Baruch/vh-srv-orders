@@ -1,0 +1,73 @@
+== ok: GET /ep/ok
+  response: 200 | Content-Type: application/json; charset=utf-8 | body: {"success":true}
+  log: level=INFO msg=request request_id=<generated> method=GET route=/ep/ok path=/ep/ok query="" status=200 latency=<d> ip=192.0.2.1 user_agent=""
+
+== client error status: GET /ep/not-found
+  response: 404
+  log: level=WARN msg=request request_id=<generated> method=GET route=/ep/not-found path=/ep/not-found query="" status=404 latency=<d> ip=192.0.2.1 user_agent=""
+
+== client error with an attached error: POST /ep/bad-request-error
+  response: 400 | Content-Type: application/json; charset=utf-8 | body: {"error":"bad"}
+  log: level=WARN msg=request request_id=<generated> method=POST route=/ep/bad-request-error path=/ep/bad-request-error query="" status=400 latency=<d> ip=192.0.2.1 user_agent=""
+
+== server error with one attached error: GET /ep/fail-one
+  response: 500
+  log: level=ERROR msg=request request_id=<generated> method=GET route=/ep/fail-one path=/ep/fail-one query="" status=500 latency=<d> ip=192.0.2.1 user_agent="" errs="Error #01: ep: database unavailable\n"
+  sentry: level=error exception=*errors.errorString:"ep: database unavailable" exception=*gin.Error:"ep: database unavailable" tags=[request_id=<generated>] request=GET http://example.com/ep/fail-one
+
+== server error with two attached errors: GET /ep/fail-two
+  response: 500
+  log: level=ERROR msg=request request_id=<generated> method=GET route=/ep/fail-two path=/ep/fail-two query="" status=500 latency=<d> ip=192.0.2.1 user_agent="" errs="Error #01: ep: database unavailable\nError #02: ep: second failure\n"
+  sentry: level=error exception=*errors.errorString:"ep: database unavailable" exception=*gin.Error:"ep: database unavailable" tags=[request_id=<generated>] request=GET http://example.com/ep/fail-two
+  sentry: level=error exception=*errors.errorString:"ep: second failure" exception=*gin.Error:"ep: second failure" tags=[request_id=<generated>] request=GET http://example.com/ep/fail-two
+
+== server error without an attached error: GET /ep/fail-bare
+  response: 500
+  log: level=ERROR msg=request request_id=<generated> method=GET route=/ep/fail-bare path=/ep/fail-bare query="" status=500 latency=<d> ip=192.0.2.1 user_agent="" errs=""
+
+== server error after the body: GET /ep/fail-after-body
+  response: 500 | Content-Type: application/json; charset=utf-8 | body: {"error":"x"}
+  log: level=ERROR msg=request request_id=<generated> method=GET route=/ep/fail-after-body path=/ep/fail-after-body query="" status=500 latency=<d> ip=192.0.2.1 user_agent="" errs="Error #01: ep: database unavailable\n"
+  sentry: level=error exception=*errors.errorString:"ep: database unavailable" exception=*gin.Error:"ep: database unavailable" tags=[request_id=<generated>] request=GET http://example.com/ep/fail-after-body
+
+== AbortWithError: GET /ep/abort-with-error
+  response: 500
+  log: level=ERROR msg=request request_id=<generated> method=GET route=/ep/abort-with-error path=/ep/abort-with-error query="" status=500 latency=<d> ip=192.0.2.1 user_agent="" errs="Error #01: ep: database unavailable\n"
+  sentry: level=error exception=*errors.errorString:"ep: database unavailable" exception=*gin.Error:"ep: database unavailable" tags=[request_id=<generated>] request=GET http://example.com/ep/abort-with-error
+
+== panic with a string: GET /ep/panic-string
+  response: 500
+  log: level=ERROR msg=request request_id=<generated> method=GET route=/ep/panic-string path=/ep/panic-string query="" status=500 latency=<d> ip=192.0.2.1 user_agent="" errs="Error #01: ep: boom\n"
+  sentry: level=fatal message="ep: boom" tags=[request_id=<generated>] request=GET http://example.com/ep/panic-string
+
+== panic with an error: GET /ep/panic-error
+  response: 500
+  log: level=ERROR msg=request request_id=<generated> method=GET route=/ep/panic-error path=/ep/panic-error query="" status=500 latency=<d> ip=192.0.2.1 user_agent="" errs="Error #01: ep: database unavailable\n"
+  sentry: level=fatal exception=*errors.errorString:"ep: database unavailable" tags=[request_id=<generated>] request=GET http://example.com/ep/panic-error
+
+== panic with something else: GET /ep/panic-int
+  response: 500
+  log: level=ERROR msg=request request_id=<generated> method=GET route=/ep/panic-int path=/ep/panic-int query="" status=500 latency=<d> ip=192.0.2.1 user_agent="" errs=""
+  sentry: level=fatal message="42" tags=[request_id=<generated>] request=GET http://example.com/ep/panic-int
+
+== panic after the body: GET /ep/panic-after-body
+  response: 200 | Content-Type: application/json; charset=utf-8 | body: {"partial":true}
+  log: level=INFO msg=request request_id=<generated> method=GET route=/ep/panic-after-body path=/ep/panic-after-body query="" status=200 latency=<d> ip=192.0.2.1 user_agent=""
+  sentry: level=fatal message="ep: late boom" tags=[request_id=<generated>] request=GET http://example.com/ep/panic-after-body
+
+== path parameters and query: GET /ep/params/7/kc-1?a=1&b=two
+  response: 200
+  log: level=INFO msg=request request_id=<generated> method=GET route=/ep/params/:id/:keycloak_id path=/ep/params/7/kc-1 query="a=1&b=two" status=200 latency=<d> ip=192.0.2.1 user_agent="" params.id=7 params.keycloak_id=kc-1
+
+== caller's request id and user agent: GET /ep/fail-one
+  response: 500
+  log: level=ERROR msg=request request_id=caller-chosen-id method=GET route=/ep/fail-one path=/ep/fail-one query="" status=500 latency=<d> ip=192.0.2.1 user_agent=golden-agent/1.0 errs="Error #01: ep: database unavailable\n"
+  sentry: level=error exception=*errors.errorString:"ep: database unavailable" exception=*gin.Error:"ep: database unavailable" tags=[request_id=caller-chosen-id] request=GET http://example.com/ep/fail-one
+
+== forwarded client address: GET /ep/ok
+  response: 200 | Content-Type: application/json; charset=utf-8 | body: {"success":true}
+  log: level=INFO msg=request request_id=<generated> method=GET route=/ep/ok path=/ep/ok query="" status=200 latency=<d> ip=203.0.113.9 user_agent=""
+
+== unknown path: GET /ep/nope
+  response: 404 | Content-Type: text/plain | body: 404 page not found
+  log: level=WARN msg=request request_id=<generated> method=GET route="" path=/ep/nope query="" status=404 latency=<d> ip=192.0.2.1 user_agent=""

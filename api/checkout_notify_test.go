@@ -1045,8 +1045,8 @@ func Test_UpdatePayment_concurrent_confirms_write_once(t *testing.T) {
 }
 
 // A browser return that sends fields explicitly empty stores them as NULL, as
-// the notify does, not as ''. An empty token is not checked: the update
-// queries already skip it, so it stays NULL with or without blankAsNull.
+// the notify does, not as empty strings. An empty token is not checked: the
+// update queries already skip it, so it stays NULL with or without blankAsNull.
 func Test_paid_return_stores_empty_fields_as_null(t *testing.T) {
 	a := NewTestApp(t)
 	defer CloseTestApp(a)

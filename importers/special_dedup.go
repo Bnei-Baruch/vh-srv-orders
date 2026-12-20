@@ -38,14 +38,13 @@ const anyEnd = "\x01any"
 //
 // Both identifiers are indexed for a stored row, because createSpecial may add
 // a keycloak id the sheet never had. The end date is part of the key so a row
-// that moves it is imported, as it was before dedup existed. NULL and empty
-// sub-categories are kept apart. Text is trimmed because cell() trims the sheet
-// side, while a row stored before it did may carry spaces.
+// that moves it is imported, as it was before dedup existed. A NULL
+// sub-category matches a blank one: the old parser stored a blank cell as NULL
+// (and so do admin-created specials without one), while cell() now reads it as
+// "". Text is trimmed because cell() trims the sheet side, while a row stored
+// before it did may carry spaces.
 func specialKey(identifier string, start time.Time, end string, category string, subCategory null.String) string {
-	sub := "\x01null"
-	if subCategory.Valid {
-		sub = strings.ToLower(strings.TrimSpace(subCategory.String))
-	}
+	sub := strings.ToLower(strings.TrimSpace(subCategory.String))
 	return strings.Join([]string{
 		strings.ToLower(strings.TrimSpace(identifier)),
 		specialDay(start),

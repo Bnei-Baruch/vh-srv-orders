@@ -138,6 +138,8 @@ func TestDoTask_TwoGroupsMergeWhenTheRowNamingBothArrivesLast(t *testing.T) {
 	require.Len(t, emitter.emitted, 1, "one person, one activation")
 	assert.Equal(t, emailOnly.EndDate, emitter.emitted[0].Payload["end_date"], "the longest window wins")
 	assert.Equal(t, "a@x.com", emitter.emitted[0].Payload["email"])
+	assert.Equal(t, "kc-alice", emitter.emitted[0].Payload["keycloak_id"],
+		"the longest row has no keycloak id, so it comes from another row of the person's")
 }
 
 func TestDoTask_EmailsGroupCaseInsensitively(t *testing.T) {

@@ -1,6 +1,7 @@
 package cmd
 
 import (
+	"cmp"
 	"strings"
 
 	"github.com/Bnei-Baruch/vh-srv-orders/repo"
@@ -74,4 +75,16 @@ func groupByPerson(specials []*repo.Special) [][]*repo.Special {
 		}
 	}
 	return kept
+}
+
+// personIdentifiers returns the identifiers to activate a group with: the
+// longest special's, each missing one filled from the rest of the group, so
+// vh-srv-profile gets a keycloak id whenever any of the person's rows has one.
+func personIdentifiers(longest *repo.Special, group []*repo.Special) (email, keycloakID string) {
+	email, keycloakID = longest.Email.String, longest.KeycloakId.String
+	for _, special := range group {
+		email = cmp.Or(email, special.Email.String)
+		keycloakID = cmp.Or(keycloakID, special.KeycloakId.String)
+	}
+	return email, keycloakID
 }

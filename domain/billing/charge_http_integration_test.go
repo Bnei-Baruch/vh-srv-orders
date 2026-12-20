@@ -404,3 +404,186 @@ func TestReconcilePendingOverHTTP_InProcessKeepsTheHold(t *testing.T) {
 	assert.Equal(t, 1, result.Unsettled)
 	run.assertHeld(t)
 }
+
+// ---------------------------------------------------------------------------
+// A rejected credential (#77): the run stops instead of declining every member
+// ---------------------------------------------------------------------------
+
+// A 403 is the service's credential being refused, not the member's card: the
+// order is not tried on EMV, which shares the credential and would be refused
+// the same way, and it counts towards stopping the run.
+func TestChargeOverHTTP_ForbiddenSkipsEMV(t *testing.T) {
+	run := chargeOverHTTP(t, answerJSON(http.StatusForbidden, map[string]string{"error": "forbidden"}), answerSuccess(), "")
+
+	assert.Equal(t, []string{pelecard.TokenTerminal.Name}, run.gateway.chargeCalls(), "no EMV charge on a refused credential")
+	assert.Equal(t, "unauthorized", run.reason)
+	assert.Equal(t, int64(1), run.stats.errorCount.Get("unauthorized"))
+	assert.Equal(t, []string{common.PaymentStatusFailed + "/t"}, run.renewalPayments(t))
+	flag, _ := readOrderState(t, run.pool, run.ctx, run.orderID)
+	assert.Equal(t, common.OrderFlagToRenew, flag, "charged again by a re-run once the credential is fixed")
+}
+
+// Every charge refused with 403: the run stops after credentialStopThreshold
+// orders and leaves the rest untouched for a re-run, instead of booking a
+// declined token and EMV payment for every member.
+func TestChargeScheduledOverHTTP_ForbiddenStopsTheRun(t *testing.T) {
+	const registrations = credentialStopThreshold + 3
+	forbidden := answerJSON(http.StatusForbidden, map[string]string{"error": "forbidden"})
+	run, orderIDs := scheduledOverHTTP(t, registrations, forbidden, answerSuccess())
+
+	_, err := run.service.ChargeScheduled(run.ctx, 1)
+
+	require.ErrorIs(t, err, ErrChargeStoppedOnCredential)
+	calls := run.gateway.chargeCalls()
+	assert.Len(t, calls, credentialStopThreshold, "one worker stops at the threshold")
+	assert.NotContains(t, calls, pelecard.EMVTerminal.Name)
+	var charged, untouched int
+	for _, orderID := range orderIDs {
+		_, status := readOrderState(t, run.pool, run.ctx, orderID)
+		assert.Equal(t, common.OrderStatusScheduled, status, "order %d", orderID)
+		if countPayments(t, run, orderID) == 0 {
+			untouched++
+		} else {
+			charged++
+		}
+	}
+	assert.Equal(t, credentialStopThreshold, charged)
+	assert.Equal(t, registrations-credentialStopThreshold, untouched)
+}
+
+// ---------------------------------------------------------------------------
+// Pay at course end (#100): a registration's first charge over HTTP
+// ---------------------------------------------------------------------------
+
+// scheduledOverHTTP creates count registrations due an hour ago, each with a
+// saved card and a 50% coupon, and a billing service charging them through
+// the fake gateway. The returned run's orderID is the first registration.
+func scheduledOverHTTP(t *testing.T, count int, token, emv gatewayAnswer) (*httpChargeRun, []uint) {
+	t.Helper()
+	db, pool, ctx := newIntegrationDB(t)
+	gw := newFakeGateway(t, token, emv)
+	client := newGatewayClient(gw.server.URL)
+	executor := &httpChargeExecutor{client: client, chargeURLs: map[string]string{
+		pelecard.TokenTerminal.Name: gw.server.URL + "/vh/token/charge",
+		pelecard.EMVTerminal.Name:   gw.server.URL + "/vh/emv/charge",
+	}}
+	resolver := offlineV2Resolver(t)
+	resolver.SetCouponProvider(db)
+
+	orderIDs := make([]uint, count)
+	for i := range orderIDs {
+		orderIDs[i] = setupScheduledOrder(t, db, pool, ctx, time.Now().Add(-time.Hour), 50)
+	}
+	return &httpChargeRun{db: db, pool: pool, ctx: ctx, gateway: gw,
+		service: NewBillingService(db, client, &events.NoopEmitter{}, resolver, executor),
+		orderID: orderIDs[0]}, orderIDs
+}
+
+func countPayments(t *testing.T, run *httpChargeRun, orderID uint) int {
+	t.Helper()
+	var count int
+	require.NoError(t, run.pool.QueryRow(run.ctx, `SELECT count(*) FROM payments WHERE "OrderID" = $1`, orderID).Scan(&count))
+	return count
+}
+
+// chargeScheduled runs one charge-scheduled pass and returns how many
+// registrations it charged.
+func (run *httpChargeRun) chargeScheduled(t *testing.T) int {
+	t.Helper()
+	count, err := run.service.ChargeScheduled(run.ctx, 1)
+	require.NoError(t, err)
+	return count
+}
+
+func TestChargeScheduledOverHTTP_SuccessPaysTheRegistration(t *testing.T) {
+	run, _ := scheduledOverHTTP(t, 1, answerSuccess(), answerSuccess())
+
+	assert.Equal(t, 1, run.chargeScheduled(t))
+
+	assert.Equal(t, []string{pelecard.TokenTerminal.Name}, run.gateway.chargeCalls())
+	assert.Equal(t, []string{common.PaymentStatusSuccess + "/t"}, run.renewalPayments(t))
+	flag, status := readOrderState(t, run.pool, run.ctx, run.orderID)
+	assert.Equal(t, common.OrderFlagRenewed, flag)
+	assert.Equal(t, common.OrderStatusPaid, status)
+}
+
+// A declined registration tries EMV like a renewal, then stays scheduled, so
+// it opens no access, and is charged again by the next day's run.
+func TestChargeScheduledOverHTTP_DeclineStaysScheduledAndIsRetried(t *testing.T) {
+	declined := answerChargeStatus("declined")
+	run, _ := scheduledOverHTTP(t, 1, declined, declined)
+
+	run.chargeScheduled(t)
+
+	assert.Equal(t, []string{pelecard.TokenTerminal.Name, pelecard.EMVTerminal.Name}, run.gateway.chargeCalls())
+	assert.Equal(t, []string{common.PaymentStatusFailed + "/t", common.PaymentStatusFailed + "/e"}, run.renewalPayments(t))
+	_, status := readOrderState(t, run.pool, run.ctx, run.orderID)
+	assert.Equal(t, common.OrderStatusScheduled, status)
+
+	run.gateway.mu.Lock()
+	run.gateway.token = answerSuccess()
+	run.gateway.mu.Unlock()
+	assert.Equal(t, 1, run.chargeScheduled(t), "retried the next day")
+	_, status = readOrderState(t, run.pool, run.ctx, run.orderID)
+	assert.Equal(t, common.OrderStatusPaid, status)
+}
+
+// A registration's first charge with no known outcome is held like a renewal:
+// no EMV charge, and the next day's run leaves it alone until it is settled.
+func TestChargeScheduledOverHTTP_UnknownOutcomeIsHeldAndNotRetried(t *testing.T) {
+	run := heldScheduledOverHTTP(t, answerChargeStatus("in-process"))
+
+	assert.Zero(t, run.chargeScheduled(t), "blocked by its unsettled payment")
+	assert.Equal(t, []string{pelecard.TokenTerminal.Name}, run.gateway.chargeCalls(), "not charged again")
+}
+
+// heldScheduledOverHTTP holds one registration's first charge, then sets what
+// external_payments will say about it when asked.
+func heldScheduledOverHTTP(t *testing.T, status gatewayAnswer) *httpChargeRun {
+	t.Helper()
+	run, _ := scheduledOverHTTP(t, 1, answerJSON(http.StatusOK, map[string]string{"status": "pending"}), answerSuccess())
+	run.chargeScheduled(t)
+
+	assert.Equal(t, []string{pelecard.TokenTerminal.Name}, run.gateway.chargeCalls(), "no EMV charge after an unknown outcome")
+	assert.Equal(t, []string{common.PaymentStatusPending + "/t"}, run.renewalPayments(t))
+	flag, orderStatus := readOrderState(t, run.pool, run.ctx, run.orderID)
+	assert.Equal(t, common.OrderFlagChargePending, flag)
+	assert.Equal(t, common.OrderStatusScheduled, orderStatus)
+	run.gateway.mu.Lock()
+	run.gateway.status = status
+	run.gateway.mu.Unlock()
+	return run
+}
+
+func TestReconcilePendingOverHTTP_ScheduledValidPaysTheRegistration(t *testing.T) {
+	run := heldScheduledOverHTTP(t, answerChargeStatus("valid"))
+
+	result := run.reconcile(t)
+
+	assert.Equal(t, 1, result.Charged)
+	assert.Equal(t, []string{common.PaymentStatusSuccess + "/t"}, run.renewalPayments(t))
+	flag, status := readOrderState(t, run.pool, run.ctx, run.orderID)
+	assert.Equal(t, common.OrderFlagRenewed, flag)
+	assert.Equal(t, common.OrderStatusPaid, status)
+}
+
+// Settled as not charged, a registration stays scheduled (nosuccess would open
+// access) and the next day's run charges it again.
+func TestReconcilePendingOverHTTP_ScheduledNotChargedIsRetried(t *testing.T) {
+	run := heldScheduledOverHTTP(t, answerChargeStatus("invalid"))
+
+	result := run.reconcile(t)
+
+	assert.Equal(t, 1, result.NotCharged)
+	assert.Equal(t, []string{common.PaymentStatusFailed + "/t"}, run.renewalPayments(t))
+	_, status := readOrderState(t, run.pool, run.ctx, run.orderID)
+	assert.Equal(t, common.OrderStatusScheduled, status)
+
+	run.gateway.mu.Lock()
+	run.gateway.token = answerSuccess()
+	run.gateway.mu.Unlock()
+	assert.Equal(t, 1, run.chargeScheduled(t), "retried the next day")
+	flag, status := readOrderState(t, run.pool, run.ctx, run.orderID)
+	assert.Equal(t, common.OrderFlagRenewed, flag)
+	assert.Equal(t, common.OrderStatusPaid, status)
+}

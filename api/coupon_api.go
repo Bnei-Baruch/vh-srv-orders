@@ -6,7 +6,7 @@ import (
 	"github.com/Bnei-Baruch/vh-srv-orders/repo"
 )
 
-// couponRepo is what the /v2/coupon handlers call: nine coupon methods plus
+// couponRepo is what the /v2/coupon handlers call: ten coupon methods plus
 // the two account reads that resolve a redeemer's country. Unexported so it
 // stays this package's contract and not the next shared one.
 type couponRepo interface {
@@ -17,6 +17,7 @@ type couponRepo interface {
 	CountCouponRedemptions(ctx context.Context, couponID int) (int, error)
 	ListCouponRedemptions(ctx context.Context, couponID int) ([]repo.CouponRedemptionDetail, error)
 	RevokeRedemption(ctx context.Context, couponID, redemptionID int) error
+	RestoreRedemption(ctx context.Context, couponID, redemptionID int) error
 	GetMyCoupons(ctx context.Context, keycloakID string) ([]repo.MyCoupon, error)
 	RedeemCoupon(ctx context.Context, keycloakID, code, country string) (*repo.CouponRedemption, error)
 

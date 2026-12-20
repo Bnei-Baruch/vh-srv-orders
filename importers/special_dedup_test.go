@@ -232,9 +232,9 @@ func TestImportSpecialRecords_AFailedCreateIsCountedAndNotRemembered(t *testing.
 	assert.Equal(t, 2, failed)
 }
 
-// NULL and empty sub-categories are different stored values for the cleanup
-// queries (`subcategory <> 'rav'`), so the key keeps them apart.
-func TestSpecialKeys_NullAndEmptySubCategoryAreDifferentRows(t *testing.T) {
+// The old parser stored a blank sub-category cell as NULL, the new one reads it
+// as "": the first run after deploy must not import those rows again.
+func TestSpecialKeys_NullSubCategoryMatchesABlankCell(t *testing.T) {
 	keys := make(specialKeys)
 
 	stored := storedSpecial("a@example.com", "kc-1") // SubCategory unset, i.e. NULL
@@ -243,7 +243,7 @@ func TestSpecialKeys_NullAndEmptySubCategoryAreDifferentRows(t *testing.T) {
 	sheet := sheetRecord("a@example.com", "kc-1")
 	sheet.SubCategory = null.StringFrom("") // column present, cell blank
 
-	assert.False(t, keys.has(sheet), "a blank cell is not the same stored value as NULL")
+	assert.True(t, keys.has(sheet), "a row the old parser stored with NULL is not imported again")
 }
 
 func TestSpecialKeys_MatchingSubCategoriesStillCollapse(t *testing.T) {

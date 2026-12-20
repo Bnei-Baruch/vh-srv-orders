@@ -208,6 +208,24 @@ func TestRevokeRedemption_ExcludesFromActiveButKeepsCount(t *testing.T) {
 	assert.ErrorIs(t, db.RevokeRedemption(ctx, c.ID, rid), common.ErrNoRowsAffected)
 }
 
+func TestRestoreRedemption_BringsBackRevokedOnly(t *testing.T) {
+	db, ctx := newTestDB(t)
+	c := mustCreate(t, db, ctx, percentCoupon("RES-AAAAA", 3, 100))
+	rid := insertRedemption(t, db, ctx, c.ID, "kc-1", 1, 30, false)
+
+	assert.ErrorIs(t, db.RestoreRedemption(ctx, c.ID, rid), common.ErrNoRowsAffected, "an active redemption has nothing to restore")
+	require.NoError(t, db.RevokeRedemption(ctx, c.ID, rid))
+	assert.ErrorIs(t, db.RestoreRedemption(ctx, c.ID+1, rid), common.ErrNoRowsAffected, "redemption of another coupon")
+	require.NoError(t, db.RestoreRedemption(ctx, c.ID, rid))
+
+	active, err := db.GetActiveCouponRedemptions(ctx, "kc-1")
+	require.NoError(t, err)
+	assert.Len(t, active, 1, "restored redemption is priced again")
+	count, err := db.CountCouponRedemptions(ctx, c.ID)
+	require.NoError(t, err)
+	assert.Equal(t, 1, count, "restore takes no extra cap slot")
+}
+
 func TestGetMyCoupons_IncludesActiveExcludesEndedRevokedDisabled(t *testing.T) {
 	db, ctx := newTestDB(t)
 	kc := "kc-me"

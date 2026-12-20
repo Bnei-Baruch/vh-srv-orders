@@ -166,12 +166,29 @@ func (o *OrdersDB) FinalizeRenewal(ctx context.Context, orderID uint, payment *P
 				updated_at=$4 WHERE id = $5 AND "Status" NOT IN ($6, $7, $8)`,
 			common.OrderStatusNoSuccess, common.OrderFlagChargePending, common.OrderFlagToRenew, now, payment.OrderID.Int,
 			common.OrderStatusScheduled, common.OrderStatusScheduledCancelled, common.OrderStatusCancelled)
+		if err == nil {
+			err = releaseHoldKeepingStatus(ctx, tx, payment.OrderID.Int, now)
+		}
 	}
 	if err != nil {
 		return fmt.Errorf("%w: tx.Exec [update order status]: %w", common.ErrPostPayment, err)
 	}
 
 	return tx.Commit(ctx)
+}
+
+// releaseHoldKeepingStatus ends the hold of an order the decline above left
+// alone (scheduled, scheduled_cancelled or cancelled) once its charge settled as
+// not charged. Its flag is cleared, not set to torenew: torenew would put a
+// course registration or a cancelled membership into the monthly run. Left
+// charge_pending, the order has no pending payment any more, so reconcile-pending
+// reports it as stranded every night, after it is retried, closed or cancelled too.
+func releaseHoldKeepingStatus(ctx context.Context, tx pgx.Tx, orderID int, now time.Time) error {
+	_, err := tx.Exec(ctx, `UPDATE orders SET "Flag" = NULL, updated_at = $1
+		WHERE id = $2 AND "Flag" = $3 AND "Status" IN ($4, $5, $6)`,
+		now, orderID, common.OrderFlagChargePending,
+		common.OrderStatusScheduled, common.OrderStatusScheduledCancelled, common.OrderStatusCancelled)
+	return err
 }
 
 // lockPendingPayment locks the payment row for the rest of tx and returns when

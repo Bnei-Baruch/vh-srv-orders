@@ -62,7 +62,7 @@ func (o *OrdersDB) createOrderForRequest(ctx context.Context, req RequestOrder, 
 	}
 
 	createString, numString, createQueryArgs := prepareOrderCreateQuery(order)
-	err = o.pool.QueryRow(ctx, fmt.Sprintf(`INSERT INTO orders (%s) VALUES (%s) RETURNING id`, createString, numString),
+	err = o.pool.QueryRow(ctx, `INSERT INTO orders (`+createString+`) VALUES (`+numString+`) RETURNING id`,
 		createQueryArgs...).
 		Scan(&order.ID)
 	if err != nil {
@@ -286,7 +286,7 @@ func (o *OrdersDB) CreateV2Order(ctx context.Context, order Order) (int, error) 
 	}
 
 	var ID int
-	if err := o.pool.QueryRow(ctx, fmt.Sprintf(`INSERT INTO orders (%s) VALUES (%s) RETURNING id`, createString, numString),
+	if err := o.pool.QueryRow(ctx, `INSERT INTO orders (`+createString+`) VALUES (`+numString+`) RETURNING id`,
 		createQueryArgs...).Scan(&ID); err != nil {
 		return 0, err
 	}
@@ -369,194 +369,129 @@ func (o *OrdersDB) GetAllOrders(ctx context.Context, skip int, limit int, fromDa
 
 }
 
-func prepareOrderCreateQuery(req Order) (string, string, []interface{}) {
-	var createStrings []string
-	var numString []string
-	var args []interface{}
+func prepareOrderCreateQuery(req Order) (string, string, queryArgs) {
+	var c colVals
 
 	if req.Type.Valid {
-		createStrings = append(createStrings, `"Type"`)
-		numString = append(numString, fmt.Sprintf("$%d", len(numString)+1))
-		args = append(args, req.Type.String)
+		c.add(`"Type"`, req.Type.String)
 	}
 	if req.ProductType.Valid {
-		createStrings = append(createStrings, `"ProductType"`)
-		numString = append(numString, fmt.Sprintf("$%d", len(numString)+1))
-		args = append(args, req.ProductType.String)
+		c.add(`"ProductType"`, req.ProductType.String)
 	}
 	if req.RecuringFreq.Valid {
-		createStrings = append(createStrings, `"RecuringFreq"`)
-		numString = append(numString, fmt.Sprintf("$%d", len(numString)+1))
-		args = append(args, req.RecuringFreq.Int)
+		c.add(`"RecuringFreq"`, req.RecuringFreq.Int)
 	}
 	if req.AccountID.Valid {
-		createStrings = append(createStrings, `"AccountID"`)
-		numString = append(numString, fmt.Sprintf("$%d", len(numString)+1))
-		args = append(args, req.AccountID.Int)
+		c.add(`"AccountID"`, req.AccountID.Int)
 	}
 	if req.Organization.Valid {
-		createStrings = append(createStrings, `"Organization"`)
-		numString = append(numString, fmt.Sprintf("$%d", len(numString)+1))
-		args = append(args, req.Organization.String)
+		c.add(`"Organization"`, req.Organization.String)
 	}
 	if req.Amount.Valid {
-		createStrings = append(createStrings, `"Amount"`)
-		numString = append(numString, fmt.Sprintf("$%d", len(numString)+1))
-		args = append(args, fmt.Sprintf("%g", req.Amount.Float64))
+		c.add(`"Amount"`, fmt.Sprintf("%g", req.Amount.Float64))
 	}
 	if req.Currency.Valid {
-		createStrings = append(createStrings, `"Currency"`)
-		numString = append(numString, fmt.Sprintf("$%d", len(numString)+1))
-		args = append(args, req.Currency.String)
+		c.add(`"Currency"`, req.Currency.String)
 	}
 	if req.SKU.Valid {
-		createStrings = append(createStrings, `"SKU"`)
-		numString = append(numString, fmt.Sprintf("$%d", len(numString)+1))
-		args = append(args, req.SKU.String)
+		c.add(`"SKU"`, req.SKU.String)
 	}
 	if req.Status.Valid {
-		createStrings = append(createStrings, `"Status"`)
-		numString = append(numString, fmt.Sprintf("$%d", len(numString)+1))
-		args = append(args, req.Status.String)
+		c.add(`"Status"`, req.Status.String)
 	}
 	if req.OrderLanguage.Valid {
-		createStrings = append(createStrings, `"OrderLanguage"`)
-		numString = append(numString, fmt.Sprintf("$%d", len(numString)+1))
-		args = append(args, req.OrderLanguage.String)
+		c.add(`"OrderLanguage"`, req.OrderLanguage.String)
 	}
 	if req.PaymentDate.Valid {
-		createStrings = append(createStrings, `"PaymentDate"`)
-		numString = append(numString, fmt.Sprintf("$%d", len(numString)+1))
-		args = append(args, req.PaymentDate.Time)
+		c.add(`"PaymentDate"`, req.PaymentDate.Time)
 	}
 	if req.Note.Valid {
-		createStrings = append(createStrings, `"Note"`)
-		numString = append(numString, fmt.Sprintf("$%d", len(numString)+1))
-		args = append(args, req.Note.String)
+		c.add(`"Note"`, req.Note.String)
 	}
 	if req.Flag.Valid {
-		createStrings = append(createStrings, `"Flag"`)
-		numString = append(numString, fmt.Sprintf("$%d", len(numString)+1))
-		args = append(args, req.Flag.String)
+		c.add(`"Flag"`, req.Flag.String)
 	}
 	if req.Quantity.Valid {
-		createStrings = append(createStrings, "quantity")
-		numString = append(numString, fmt.Sprintf("$%d", len(numString)+1))
-		args = append(args, req.Quantity.Int)
+		c.add("quantity", req.Quantity.Int)
 	}
 	if req.AmountItem.Valid {
-		createStrings = append(createStrings, "amount_item")
-		numString = append(numString, fmt.Sprintf("$%d", len(numString)+1))
-		args = append(args, req.AmountItem.Float64)
+		c.add("amount_item", req.AmountItem.Float64)
 	}
 	if req.StartingDate.Valid {
-		createStrings = append(createStrings, "starting_date")
-		numString = append(numString, fmt.Sprintf("$%d", len(numString)+1))
-		args = append(args, req.StartingDate.Time)
+		c.add("starting_date", req.StartingDate.Time)
 	}
 	if req.CardDetailsId.Valid {
-		createStrings = append(createStrings, `"card_details_id"`)
-		numString = append(numString, fmt.Sprintf("$%d", len(numString)+1))
-		args = append(args, req.CardDetailsId.Int)
+		c.add(`"card_details_id"`, req.CardDetailsId.Int)
 	}
 
-	if len(args) != 0 {
-		createStrings = append(createStrings, "created_at")
-		numString = append(numString, fmt.Sprintf("$%d", len(numString)+1))
-		args = append(args, time.Now())
-
-		createStrings = append(createStrings, "updated_at")
-		numString = append(numString, fmt.Sprintf("$%d", len(numString)+1))
-		args = append(args, time.Now())
+	if !c.empty() {
+		c.add("created_at", time.Now())
+		c.add("updated_at", time.Now())
 	}
 
-	concatedCreateString := strings.Join(createStrings, ",")
-	concatedNumString := strings.Join(numString, ",")
-
-	return concatedCreateString, concatedNumString, args
+	return c.insertLists()
 }
 
-func prepareOrderUpdateQuery(req Order) (string, []interface{}) {
-	var updateStrings []string
-	var args []interface{}
+func prepareOrderUpdateQuery(req Order) (string, queryArgs) {
+	var c colVals
 
 	if req.Type.Valid {
-		updateStrings = append(updateStrings, fmt.Sprintf(`"Type"=$%d`, len(updateStrings)+1))
-		args = append(args, req.Type.String)
+		c.add(`"Type"`, req.Type.String)
 	}
 	if req.ProductType.Valid {
-		updateStrings = append(updateStrings, fmt.Sprintf(`"ProductType"=$%d`, len(updateStrings)+1))
-		args = append(args, req.ProductType.String)
+		c.add(`"ProductType"`, req.ProductType.String)
 	}
 	if req.RecuringFreq.Valid {
-		updateStrings = append(updateStrings, fmt.Sprintf(`"RecuringFreq"=$%d`, len(updateStrings)+1))
-		args = append(args, req.RecuringFreq.Int)
+		c.add(`"RecuringFreq"`, req.RecuringFreq.Int)
 	}
 	if req.AccountID.Valid {
-		updateStrings = append(updateStrings, fmt.Sprintf(`"AccountID"=$%d`, len(updateStrings)+1))
-		args = append(args, req.AccountID.Int)
+		c.add(`"AccountID"`, req.AccountID.Int)
 	}
 	if req.Organization.Valid {
-		updateStrings = append(updateStrings, fmt.Sprintf(`"Organization"=$%d`, len(updateStrings)+1))
-		args = append(args, req.Organization.String)
+		c.add(`"Organization"`, req.Organization.String)
 	}
 	if req.Amount.Valid {
-		updateStrings = append(updateStrings, fmt.Sprintf(`"Amount"=$%d`, len(updateStrings)+1))
-		args = append(args, fmt.Sprintf("%g", req.Amount.Float64))
+		c.add(`"Amount"`, fmt.Sprintf("%g", req.Amount.Float64))
 	}
 	if req.Currency.Valid {
-		updateStrings = append(updateStrings, fmt.Sprintf(`"Currency"=$%d`, len(updateStrings)+1))
-		args = append(args, req.Currency.String)
+		c.add(`"Currency"`, req.Currency.String)
 	}
 	if req.SKU.Valid {
-		updateStrings = append(updateStrings, fmt.Sprintf(`"SKU"=$%d`, len(updateStrings)+1))
-		args = append(args, req.SKU.String)
+		c.add(`"SKU"`, req.SKU.String)
 	}
 	if req.Status.Valid {
-		updateStrings = append(updateStrings, fmt.Sprintf(`"Status"=$%d`, len(updateStrings)+1))
-		args = append(args, req.Status.String)
+		c.add(`"Status"`, req.Status.String)
 	}
 	if req.OrderLanguage.Valid {
-		updateStrings = append(updateStrings, fmt.Sprintf(`"OrderLanguage"=$%d`, len(updateStrings)+1))
-		args = append(args, req.OrderLanguage.String)
+		c.add(`"OrderLanguage"`, req.OrderLanguage.String)
 	}
 	if req.PaymentDate.Valid {
-		updateStrings = append(updateStrings, fmt.Sprintf(`"PaymentDate"=$%d`, len(updateStrings)+1))
-		args = append(args, req.PaymentDate.Time)
+		c.add(`"PaymentDate"`, req.PaymentDate.Time)
 	}
 	if req.StartingDate.Valid {
-		updateStrings = append(updateStrings, fmt.Sprintf(`starting_date=$%d`, len(updateStrings)+1))
-		args = append(args, req.StartingDate.Time)
+		c.add(`starting_date`, req.StartingDate.Time)
 	}
 	if req.Note.Valid {
-		updateStrings = append(updateStrings, fmt.Sprintf(`"Note"=$%d`, len(updateStrings)+1))
-		args = append(args, req.Note.String)
+		c.add(`"Note"`, req.Note.String)
 	}
 	if req.Flag.Valid {
-		updateStrings = append(updateStrings, fmt.Sprintf(`"Flag"=$%d`, len(updateStrings)+1))
-		args = append(args, req.Flag.String)
+		c.add(`"Flag"`, req.Flag.String)
 	}
 	if req.CardDetailsId.Valid {
-		updateStrings = append(updateStrings, fmt.Sprintf(`"card_details_id"=$%d`, len(updateStrings)+1))
-		args = append(args, req.CardDetailsId.Int)
+		c.add(`"card_details_id"`, req.CardDetailsId.Int)
 	}
 	if req.Quantity.Valid {
-		updateStrings = append(updateStrings, fmt.Sprintf(`quantity=$%d`, len(updateStrings)+1))
-		args = append(args, req.Quantity.Int)
+		c.add(`quantity`, req.Quantity.Int)
 	}
 	if req.AmountItem.Valid {
-		updateStrings = append(updateStrings, fmt.Sprintf(`amount_item=$%d`, len(updateStrings)+1))
-		args = append(args, req.AmountItem.Float64)
+		c.add(`amount_item`, req.AmountItem.Float64)
 	}
 
-	if len(args) != 0 {
-		updateStrings = append(updateStrings, fmt.Sprintf("updated_at=$%d", len(updateStrings)+1))
-		args = append(args, time.Now())
+	if !c.empty() {
+		c.add("updated_at", time.Now())
 	}
 
-	updateArgument := strings.Join(updateStrings, ",")
-
-	return updateArgument, args
+	return c.setList()
 }
 
 func buildAndGetOrdersWhereQuery(fromDate *time.Time, dateTo *time.Time, productType string, currency string, status string,
@@ -596,9 +531,7 @@ func buildAndGetOrdersWhereQuery(fromDate *time.Time, dateTo *time.Time, product
 		whereCondition.WriteString(` AND o."AccountID" = ` + args.arg(accountID))
 	}
 	if keycloakID != "" {
-		// orders.userkey is filled only by the monthly run; the account is current.
-		keyArg := args.arg(keycloakID)
-		whereCondition.WriteString(` AND (o.userkey = ` + keyArg + ` OR o."AccountID" IN (SELECT id FROM accounts WHERE "UserKey" = ` + keyArg + `))`)
+		whereCondition.WriteString(` AND o."AccountID" IN (SELECT id FROM accounts WHERE "UserKey" = ` + args.arg(keycloakID) + `)`)
 	}
 
 	if email != "" {
@@ -829,18 +762,6 @@ func (o *OrdersDB) GetTokensForOrders(ctx context.Context, orderIDs []int) (map[
 	return result, nil
 }
 
-// UpdateOrdersUserKeyFromAccounts updates orders.userkey from accounts.UserKey
-func (o *OrdersDB) UpdateOrdersUserKeyFromAccounts(ctx context.Context) error {
-	query := `
-		UPDATE orders 
-		SET userkey = accounts."UserKey" 
-		FROM accounts 
-		WHERE orders."AccountID" = accounts.id
-	`
-	_, err := o.pool.Exec(ctx, query)
-	return err
-}
-
 // GetPaidOrdersCount returns the count of paid orders for a specific month/year
 // lastDay should be the last day of the month (e.g., from period.GetEndOfMonth())
 func (o *OrdersDB) GetPaidOrdersCount(ctx context.Context, year, month int, lastDay time.Time) (int64, error) {
@@ -863,17 +784,18 @@ func (o *OrdersDB) GetPaidOrdersCount(ctx context.Context, year, month int, last
 	return count, nil
 }
 
-// GetOrdersToSkipDouble returns userkeys that have multiple paid/cancelled orders in the specified month
-func (o *OrdersDB) GetOrdersToSkipDouble(ctx context.Context, year, month int, lastDay time.Time) ([]string, error) {
+// GetOrdersToSkipDouble returns the accounts that have multiple paid/cancelled orders in the specified month
+func (o *OrdersDB) GetOrdersToSkipDouble(ctx context.Context, year, month int, lastDay time.Time) ([]int, error) {
 	query := `
-		SELECT userkey
+		SELECT "AccountID"
 		FROM orders
 		WHERE ("Status" = $1 OR "Status" = $2)
 		AND "ProductType" = $3
 		AND "PaymentDate" >= $4
 		AND "PaymentDate" <= $5
-		GROUP BY userkey
-		HAVING COUNT(userkey) > 1
+		AND "AccountID" IS NOT NULL
+		GROUP BY "AccountID"
+		HAVING COUNT(*) > 1
 	`
 
 	startDate := time.Date(year, time.Month(month), 1, 0, 0, 0, 0, time.UTC)
@@ -884,34 +806,33 @@ func (o *OrdersDB) GetOrdersToSkipDouble(ctx context.Context, year, month int, l
 	}
 	defer rows.Close()
 
-	var userkeys []string
+	var accountIDs []int
 	for rows.Next() {
-		var userkey null.String
-		if err := rows.Scan(&userkey); err != nil {
+		var accountID int
+		if err := rows.Scan(&accountID); err != nil {
 			return nil, fmt.Errorf("rows scan: %w", err)
 		}
-		if userkey.Valid {
-			userkeys = append(userkeys, userkey.String)
-		}
+		accountIDs = append(accountIDs, accountID)
 	}
 
 	if err := rows.Err(); err != nil {
 		return nil, fmt.Errorf("rows err: %w", err)
 	}
 
-	return userkeys, nil
+	return accountIDs, nil
 }
 
-// GetOrdersToSkipFresh returns userkeys who already paid or cancelled this month
-func (o *OrdersDB) GetOrdersToSkipFresh(ctx context.Context, year, month int, lastDay time.Time) ([]string, error) {
+// GetOrdersToSkipFresh returns the accounts that already paid or cancelled this month
+func (o *OrdersDB) GetOrdersToSkipFresh(ctx context.Context, year, month int, lastDay time.Time) ([]int, error) {
 	query := `
-		SELECT DISTINCT userkey
+		SELECT DISTINCT "AccountID"
 		FROM orders
 		WHERE ("Status" = $1 OR "Status" = $2)
 		AND "ProductType" = $3
 		AND ("Flag" = '' OR "Flag" IS NULL)
 		AND "PaymentDate" >= $4
 		AND "PaymentDate" <= $5
+		AND "AccountID" IS NOT NULL
 	`
 
 	startDate := time.Date(year, time.Month(month), 1, 0, 0, 0, 0, time.UTC)
@@ -922,34 +843,32 @@ func (o *OrdersDB) GetOrdersToSkipFresh(ctx context.Context, year, month int, la
 	}
 	defer rows.Close()
 
-	var userkeys []string
+	var accountIDs []int
 	for rows.Next() {
-		var userkey null.String
-		if err := rows.Scan(&userkey); err != nil {
+		var accountID int
+		if err := rows.Scan(&accountID); err != nil {
 			return nil, fmt.Errorf("rows scan: %w", err)
 		}
-		if userkey.Valid {
-			userkeys = append(userkeys, userkey.String)
-		}
+		accountIDs = append(accountIDs, accountID)
 	}
 
 	if err := rows.Err(); err != nil {
 		return nil, fmt.Errorf("rows err: %w", err)
 	}
 
-	return userkeys, nil
+	return accountIDs, nil
 }
 
-// SkipOrdersByUserKey sets Flag='skip' for all orders with the given userkey that are currently flagged as 'torenew'
-func (o *OrdersDB) SkipOrdersByUserKey(ctx context.Context, userkey string) (int, error) {
+// SkipOrdersByAccountID sets Flag='skip' for all of the account's orders that are currently flagged as 'torenew'
+func (o *OrdersDB) SkipOrdersByAccountID(ctx context.Context, accountID int) (int, error) {
 	query := `
 		UPDATE orders
 		SET "Flag" = $1
 		WHERE "Flag" = $2
-		AND userkey = $3
+		AND "AccountID" = $3
 	`
 
-	result, err := o.pool.Exec(ctx, query, common.OrderFlagSkip, common.OrderFlagToRenew, userkey)
+	result, err := o.pool.Exec(ctx, query, common.OrderFlagSkip, common.OrderFlagToRenew, accountID)
 	if err != nil {
 		return 0, fmt.Errorf("exec: %w", err)
 	}

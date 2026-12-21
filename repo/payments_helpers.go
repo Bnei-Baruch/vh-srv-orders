@@ -1019,7 +1019,7 @@ func buildAndGetWherePaymentActQuery(userKey string, email string, productType s
 		}
 	}
 
-	orderBy.WriteString(" order by p.created_at desc")
+	orderBy.WriteString(" ORDER BY p.created_at DESC, p.id DESC")
 
 	if whereCondition.String() != "" {
 		whereString.WriteString(whereCondition.String())
@@ -1134,9 +1134,9 @@ func buildAndGetPaymentsWhereQuery(fromDate *time.Time, dateTo *time.Time, payme
 		if strings.ToLower(orderByCreatedAt) != "desc" && strings.ToLower(orderByCreatedAt) != "asc" {
 			orderByCreatedAt = "asc"
 		}
-		orderBy.WriteString(fmt.Sprintf(" ORDER BY p.created_at %s", orderByCreatedAt))
+		orderBy.WriteString(fmt.Sprintf(" ORDER BY p.created_at %[1]s, p.id %[1]s", orderByCreatedAt))
 	} else {
-		orderBy.WriteString(fmt.Sprintf(" ORDER BY p.updated_at %s", "desc"))
+		orderBy.WriteString(" ORDER BY p.updated_at DESC, p.id DESC")
 	}
 
 	if whereCondition.String() != "" {
@@ -1168,9 +1168,9 @@ func buildAndGetOfflinePaymentsWhereQuery(method string, orderByCreatedAt string
 		if strings.ToLower(orderByCreatedAt) != "desc" && strings.ToLower(orderByCreatedAt) != "asc" {
 			orderByCreatedAt = "asc"
 		}
-		orderBy.WriteString(fmt.Sprintf(" ORDER BY p.created_at %s", orderByCreatedAt))
+		orderBy.WriteString(fmt.Sprintf(" ORDER BY p.created_at %[1]s, p.id %[1]s", orderByCreatedAt))
 	} else {
-		orderBy.WriteString(fmt.Sprintf(" ORDER BY p.updated_at %s", "desc"))
+		orderBy.WriteString(" ORDER BY p.updated_at DESC, p.id DESC")
 	}
 
 	if whereCondition.String() != "" {

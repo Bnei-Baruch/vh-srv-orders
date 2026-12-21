@@ -1,4 +1,9 @@
-all: true
+# Exported interfaces only. An unexported one yields an unexported mock, which
+# nothing outside internal/mocks can reach, so it would be generated code no
+# test can use (repo's execer, for one). include-interface-regex is ignored
+# under `all: true`, hence false.
+all: false
+include-interface-regex: '^[A-Z]'
 dir: './internal/mocks'
 filename: '{{.InterfaceDirRelative}}_mocks.go'
 force-file-write: true
@@ -32,11 +37,11 @@ packages:
     config:
       dir: './internal/mocks/pkg/keycloak'
       pkgname: 'keycloak'
-      # Named after the package, not the interface: `all: true` means a second
-      # interface in pkg/keycloak would otherwise be written into a file named
-      # after the first one. The global template cannot be reused here — it
-      # expands to pkg/keycloak_mocks.go, which under the dir above nests into
-      # internal/mocks/pkg/keycloak/pkg/.
+      # Named after the package, not the interface: include-interface-regex
+      # admits every exported interface, so a second one in pkg/keycloak would
+      # otherwise be written into a file named after the first one. The global
+      # template cannot be reused here — it expands to pkg/keycloak_mocks.go,
+      # which under the dir above nests into internal/mocks/pkg/keycloak/pkg/.
       filename: 'keycloak_mocks.go'
   github.com/Bnei-Baruch/vh-srv-orders/pkg/profiles:
   github.com/Bnei-Baruch/vh-srv-orders/pkg/pelecard:

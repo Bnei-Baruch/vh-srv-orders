@@ -99,6 +99,10 @@ func GET(t *testing.T, a *App, path string, expectedCode int) gin.H {
 	return do(t, a, "GET", path, nil, expectedCode, DoOptions{})
 }
 
+func GET_ROOT(t *testing.T, a *App, path string, expectedCode int) gin.H {
+	return do(t, a, "GET", path, nil, expectedCode, DoOptions{isRoot: true})
+}
+
 func POST_ROOT(t *testing.T, a *App, path string, request interface{}, expectedCode int) gin.H {
 	return do(t, a, "POST", path, request, expectedCode, DoOptions{isRoot: true})
 }
@@ -161,10 +165,10 @@ func do(t *testing.T, a *App, method string, path string, request interface{}, e
 
 	var payload gin.H
 	b := w.Body.Bytes()
-	// A 5xx may carry no body (c.Status alone), and a 204 never does. Any
-	// other status must answer JSON, so an empty 200 still fails here instead
-	// of reading as an empty list.
-	if len(b) == 0 && (expectedCode >= http.StatusInternalServerError || expectedCode == http.StatusNoContent) {
+	// A 5xx or a role check's 403 may carry no body (c.Status alone), and a
+	// 204 never does. Any other status must answer JSON, so an empty 200 still
+	// fails here instead of reading as an empty list.
+	if len(b) == 0 && (expectedCode >= http.StatusInternalServerError || expectedCode == http.StatusNoContent || expectedCode == http.StatusForbidden) {
 		return payload
 	}
 	err := json.Unmarshal(b, &payload)

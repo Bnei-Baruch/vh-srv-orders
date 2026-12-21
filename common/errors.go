@@ -11,6 +11,12 @@ var (
 	// (a repeated notify, a late browser return, a racing one) changes nothing.
 	ErrAlreadyPaid = fmt.Errorf("payment already marked successful")
 
+	// ErrPaymentNotPending: a renewal payment is finalized only while it is
+	// pending. Another status means it was settled already, and writing it
+	// again could undo that, for example turn a renewed order back to
+	// nosuccess.
+	ErrPaymentNotPending = fmt.Errorf("payment is not pending")
+
 	// ErrAccountKeyTaken: the keycloak id already has an account, and
 	// accounts_userkey_uniq allows one per key.
 	ErrAccountKeyTaken = fmt.Errorf("an account already exists for this keycloak id")
@@ -49,6 +55,10 @@ var (
 	ErrCouponCountryMismatch = fmt.Errorf("coupon not available in your country")
 	ErrCouponCountryRequired = fmt.Errorf("set your country first")
 	ErrCouponCodeConflict    = fmt.Errorf("coupon code already exists")
+	ErrCouponActiveMember    = fmt.Errorf("this coupon is for new members; you already have a membership")
+	ErrCouponHelphaver       = fmt.Errorf("this coupon is not available with a helphaver membership")
+	ErrNoScheduledCoupon     = fmt.Errorf("no pay-at-course-end coupon to register with")
+	ErrScheduledUnsettled    = fmt.Errorf("the course registration is being charged; retry later")
 )
 
 // Stable machine-readable codes for coupon redemption errors.
@@ -59,4 +69,8 @@ const (
 	CodeCouponExhausted       = "coupon_exhausted"
 	CodeCouponCountryMismatch = "coupon_country_mismatch"
 	CodeCouponCountryRequired = "coupon_country_required"
+	CodeCouponActiveMember    = "coupon_active_member"
+	CodeCouponHelphaver       = "coupon_helphaver"
+	CodeNoScheduledCoupon     = "no_scheduled_coupon"
+	CodeCardExpiresTooSoon    = "card_expires_before_charge"
 )

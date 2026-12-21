@@ -1436,7 +1436,7 @@ func (o *OrdersDB) FetchPaymentByParamX(ctx context.Context, paramX string) (*Pa
 }
 
 // blankAsNull treats an empty string as absent, so it is left unwritten
-// rather than stored as ''.
+// rather than stored blank.
 func blankAsNull(s null.String) null.String {
 	if s.String == "" {
 		return null.String{}

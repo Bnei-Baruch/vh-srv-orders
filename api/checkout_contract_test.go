@@ -108,6 +108,9 @@ func recordingCheckout(t *testing.T) (*httptest.Server, func() []recordedCall) {
 }
 
 func TestCheckoutContract(t *testing.T) {
+	// The page handlers append SUFX to ord-N/m-N; a dev shell sets it, and the
+	// golden must not depend on that.
+	t.Setenv("SUFX", "")
 	a := newCheckoutTestApp(t, emptyPriority)
 	createCheckoutAccount(t, a, "IL")
 	srv, calls := recordingCheckout(t)
@@ -142,6 +145,10 @@ func TestCheckoutContract(t *testing.T) {
 		w := postAs(a, "/v2/transaction/new_token", newTokenBody("new_token_1"))
 		require.Equal(t, http.StatusOK, w.Code, w.Body.String())
 	})
+	record("checkout: pay-at-course-end card hold page", nil, func() {
+		w := postAs(a, "/v2/transaction/hold_token", newTokenBody("hold_token_1"))
+		require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	})
 	record("admin: card renewal page without CVV", nil, func() {
 		body := strings.Replace(newTokenBody("new_token_by_admin_1"), "{", `{"UserKey":"`+USER_KEY+`",`, 1)
 		w := postAsRoot(a, "/v2/transaction/new_token_no_cvv", body)
@@ -157,6 +164,10 @@ func TestCheckoutContract(t *testing.T) {
 
 	record("checkout notify: payment facts", jsonKeys(pelecard.GatewayPayment{}), func() {
 		_, err := client.GetPayment(ctx, "ord-7", "m-9")
+		require.NoError(t, err)
+	})
+	record("billing: status of a pending charge", []string{"status"}, func() {
+		_, err := client.GetChargeStatus(ctx, "ord-7", "m-9t")
 		require.NoError(t, err)
 	})
 	record("billing: card replacements (muhlafim)", jsonKeys(pelecard.MuhlafimEntry{}), func() {

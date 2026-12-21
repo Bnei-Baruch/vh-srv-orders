@@ -88,6 +88,28 @@
       }
     },
     {
+      "name": "checkout: pay-at-course-end card hold page",
+      "method": "POST",
+      "path": "/vh/token/authorize",
+      "body": {
+        "CancelURL": "http://test/cancel",
+        "Country": "Undef",
+        "Currency": "USD",
+        "Email": "checkout@example.com",
+        "ErrorURL": "http://test/error",
+        "GoodURL": "http://test/success",
+        "Installments": 1,
+        "Language": "EN",
+        "Name": "Test User",
+        "Organization": "ben2",
+        "Phone": "+NA",
+        "Reference": "hold_token_1",
+        "SKU": "40037",
+        "UserKey": "keycloak123",
+        "VAT": "f"
+      }
+    },
+    {
       "name": "admin: card renewal page without CVV",
       "method": "POST",
       "path": "/vh/renew-card",
@@ -208,6 +230,19 @@
         "TransactionUpdateTime",
         "UserKey",
         "VoucherId"
+      ]
+    },
+    {
+      "name": "billing: status of a pending charge",
+      "method": "GET",
+      "path": "/vh/charge/ord-7",
+      "query": {
+        "reference": [
+          "m-9t"
+        ]
+      },
+      "reads": [
+        "status"
       ]
     },
     {

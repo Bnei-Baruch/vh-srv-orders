@@ -358,10 +358,7 @@ func (a *App) initHealth() {
 // Run serves until ctx is done, then returns so its caller's deferred Shutdown
 // can drain.
 func (a *App) Run(ctx context.Context) {
-	server := &http.Server{
-		Addr:    ":" + common.Config.Port,
-		Handler: a.gEngine,
-	}
+	server := newServer(":"+common.Config.Port, a.gEngine)
 	a.serve(ctx, server, server.ListenAndServe)
 }
 

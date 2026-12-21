@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/http"
 	"strings"
+	"time"
 
 	"github.com/coreos/go-oidc/v3/oidc"
 	"github.com/gin-gonic/gin"
@@ -80,12 +81,22 @@ type FailoverOIDCTokenVerifier struct {
 	verifiers []*oidc.IDTokenVerifier
 }
 
+// oidcRequestTimeout bounds each request go-oidc makes to the issuer: discovery
+// at startup and every later key fetch. Without a client in its context go-oidc
+// uses http.DefaultClient, which never times out, and the key set keeps that
+// client for good. A key fetch runs one at a time, so one that never returns
+// blocks every later Verify that needs keys (first request after a deploy, an
+// unknown kid after a key rotation) until the process restarts. A var so tests
+// can shorten it.
+var oidcRequestTimeout = 30 * time.Second
+
 // NewFailoverOIDCTokenVerifier fetches each issuer's discovery document up
 // front; go-oidc fetches the JWKS later, on the first Verify. ctx is startup's,
-// so a signal arriving mid-fetch cancels it; it has no deadline, so a Keycloak
-// that accepts and never answers still blocks startup.
+// so a signal arriving mid-fetch cancels it; a Keycloak that accepts and never
+// answers fails startup after oidcRequestTimeout.
 func NewFailoverOIDCTokenVerifier(ctx context.Context, issuerUrls ...string) (OIDCTokenVerifier, error) {
 	v := new(FailoverOIDCTokenVerifier)
+	ctx = oidc.ClientContext(ctx, &http.Client{Timeout: oidcRequestTimeout})
 
 	for _, url := range issuerUrls {
 		provider, err := oidc.NewProvider(ctx, url)

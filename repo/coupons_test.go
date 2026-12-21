@@ -208,6 +208,24 @@ func TestRevokeRedemption_ExcludesFromActiveButKeepsCount(t *testing.T) {
 	assert.ErrorIs(t, db.RevokeRedemption(ctx, c.ID, rid), common.ErrNoRowsAffected)
 }
 
+func TestRestoreRedemption_BringsBackRevokedOnly(t *testing.T) {
+	db, ctx := newTestDB(t)
+	c := mustCreate(t, db, ctx, percentCoupon("RES-AAAAA", 3, 100))
+	rid := insertRedemption(t, db, ctx, c.ID, "kc-1", 1, 30, false)
+
+	assert.ErrorIs(t, db.RestoreRedemption(ctx, c.ID, rid), common.ErrNoRowsAffected, "an active redemption has nothing to restore")
+	require.NoError(t, db.RevokeRedemption(ctx, c.ID, rid))
+	assert.ErrorIs(t, db.RestoreRedemption(ctx, c.ID+1, rid), common.ErrNoRowsAffected, "redemption of another coupon")
+	require.NoError(t, db.RestoreRedemption(ctx, c.ID, rid))
+
+	active, err := db.GetActiveCouponRedemptions(ctx, "kc-1")
+	require.NoError(t, err)
+	assert.Len(t, active, 1, "restored redemption is priced again")
+	count, err := db.CountCouponRedemptions(ctx, c.ID)
+	require.NoError(t, err)
+	assert.Equal(t, 1, count, "restore takes no extra cap slot")
+}
+
 func TestGetMyCoupons_IncludesActiveExcludesEndedRevokedDisabled(t *testing.T) {
 	db, ctx := newTestDB(t)
 	kc := "kc-me"
@@ -243,4 +261,23 @@ func TestUpdateCoupon_Roundtrip(t *testing.T) {
 	assert.False(t, updated.Enabled)
 	assert.Equal(t, 50, updated.MaxRedemptions)
 	assert.Equal(t, "seasonal", updated.Description.String)
+}
+
+func TestListCouponRedemptions_IncludesMemberNameAndEmail(t *testing.T) {
+	db, ctx := newTestDB(t)
+	c := mustCreate(t, db, ctx, percentCoupon("EXPORT-AAAAA", 3, 25))
+	_, err := db.pool.Exec(ctx,
+		`INSERT INTO accounts ("UserKey", "Email", "FirstName", "LastName") VALUES ('kc-named', 'a@example.com', 'Dana', 'Levi')`)
+	require.NoError(t, err)
+	insertRedemption(t, db, ctx, c.ID, "kc-named", 1, 30, false)
+	insertRedemption(t, db, ctx, c.ID, "kc-no-account", 1, 30, false)
+
+	got, err := db.ListCouponRedemptions(ctx, c.ID)
+	require.NoError(t, err)
+	require.Len(t, got, 2)
+	assert.Equal(t, "", got[0].Email) // newest first: the member without an account
+	assert.Equal(t, "", got[0].FirstName)
+	assert.Equal(t, "a@example.com", got[1].Email)
+	assert.Equal(t, "Dana", got[1].FirstName)
+	assert.Equal(t, "Levi", got[1].LastName)
 }

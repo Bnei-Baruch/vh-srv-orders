@@ -15,10 +15,11 @@ import (
 
 func (o *OrdersDB) DeleteSpecialById(ctx context.Context, id int) error {
 	var (
-		email null.String
-		err   error
+		email      null.String
+		keycloakID null.String
+		err        error
 	)
-	if err = o.pool.QueryRow(ctx, `SELECT email FROM specials where id=$1`, id).Scan(&email); err != nil {
+	if err = o.pool.QueryRow(ctx, `SELECT email, keycloak_id FROM specials where id=$1`, id).Scan(&email, &keycloakID); err != nil {
 		return err
 	}
 	// vh-srv-profile revokes by email only, so ending a special that has none
@@ -34,9 +35,18 @@ func (o *OrdersDB) DeleteSpecialById(ctx context.Context, id int) error {
 	if res.RowsAffected() == 0 {
 		return common.ErrNoRowsAffected
 	} else {
-		o.emitEvent(ctx, events.TypeDeleteSpecial, map[string]interface{}{"email": email.String})
+		o.emitEvent(ctx, events.TypeDeleteSpecial, map[string]interface{}{"email": email.String, "keycloak_id": keycloakID.String})
 	}
 	return nil
+}
+
+// CountSpecials is the total a paged listing needs to tell a full page from the whole table.
+func (o *OrdersDB) CountSpecials(ctx context.Context) (int, error) {
+	total, err := o.count(ctx, `SELECT count(*) FROM specials`)
+	if err != nil {
+		return 0, fmt.Errorf("o.count: %w", err)
+	}
+	return int(total), nil
 }
 
 func (o *OrdersDB) SetKeycloakIdByEmail(ctx context.Context, email string, keycloakID string) error {
@@ -131,9 +141,16 @@ func (o *OrdersDB) GetSpecialsByKeycloakId(ctx context.Context, keycloakID strin
 	return specials, nil
 }
 
-func (o *OrdersDB) GetAllSpecials(ctx context.Context) ([]*Special, error) {
+// GetAllSpecials returns specials newest first: a page of at most limit rows,
+// or every row when limit is 0.
+func (o *OrdersDB) GetAllSpecials(ctx context.Context, skip, limit int) ([]*Special, error) {
 	var specials []*Special
-	rows, err := o.pool.Query(ctx, `SELECT id, keycloak_id, email, start_date,end_date,category,subcategory from specials`)
+	var limitArg any // LIMIT NULL is no limit
+	if limit > 0 {
+		limitArg = limit
+	}
+	rows, err := o.pool.Query(ctx, `SELECT id, keycloak_id, email, start_date,end_date,category,subcategory from specials
+		 ORDER BY created_at DESC, id DESC LIMIT $1::int OFFSET $2`, limitArg, skip)
 	if err != nil {
 		return specials, err
 	}
@@ -148,6 +165,32 @@ func (o *OrdersDB) GetAllSpecials(ctx context.Context) ([]*Special, error) {
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err
+	}
+	return specials, nil
+}
+
+// GetSpecialsStartingBetween returns the specials whose window starts in
+// [from, to], so callers that need a few days of start dates do not read the
+// whole, ever-growing table.
+func (o *OrdersDB) GetSpecialsStartingBetween(ctx context.Context, from, to time.Time) ([]*Special, error) {
+	var specials []*Special
+	rows, err := o.pool.Query(ctx,
+		`SELECT id, keycloak_id, email, start_date, end_date, category, subcategory, updated_at FROM specials
+		 WHERE start_date >= $1 AND start_date <= $2`, from, to)
+	if err != nil {
+		return nil, fmt.Errorf("o.pool.Query: %w", err)
+	}
+	defer rows.Close()
+
+	for rows.Next() {
+		var spe Special
+		if err := rows.Scan(&spe.Id, &spe.KeycloakId, &spe.Email, &spe.StartDate, &spe.EndDate, &spe.Category, &spe.SubCategory, &spe.UpdatedAt); err != nil {
+			return nil, fmt.Errorf("rows.Scan: %w", err)
+		}
+		specials = append(specials, &spe)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("rows.Err: %w", err)
 	}
 	return specials, nil
 }
@@ -175,7 +218,7 @@ func (o *OrdersDB) CreateSpecial(ctx context.Context, s Special) (int, error) {
 	createString, numString, createQueryArgs := prepareSpecialCreateQuery(s)
 
 	var ID int
-	if err := o.pool.QueryRow(ctx, fmt.Sprintf(`INSERT INTO specials (%s) VALUES (%s) RETURNING id`, createString, numString),
+	if err := o.pool.QueryRow(ctx, `INSERT INTO specials (`+createString+`) VALUES (`+numString+`) RETURNING id`,
 		createQueryArgs...).Scan(&ID); err != nil {
 		return 0, err
 	}
@@ -186,53 +229,34 @@ func (o *OrdersDB) CreateSpecial(ctx context.Context, s Special) (int, error) {
 	return ID, nil
 }
 
-func prepareSpecialCreateQuery(req Special) (string, string, []interface{}) {
-	var createStrings []string
-	var numString []string
-	var args []interface{}
+func prepareSpecialCreateQuery(req Special) (string, string, queryArgs) {
+	var c colVals
 
 	if req.KeycloakId.Valid && req.KeycloakId.String != "" {
-		createStrings = append(createStrings, `"keycloak_id"`)
-		numString = append(numString, fmt.Sprintf("$%d", len(numString)+1))
-		args = append(args, req.KeycloakId.String)
+		c.add(`"keycloak_id"`, req.KeycloakId.String)
 	}
 	if req.Email.Valid && req.Email.String != "" {
-		createStrings = append(createStrings, `"email"`)
-		numString = append(numString, fmt.Sprintf("$%d", len(numString)+1))
-		args = append(args, req.Email.String)
+		c.add(`"email"`, req.Email.String)
 	}
 	if req.StartDate.Valid {
-		createStrings = append(createStrings, `"start_date"`)
-		numString = append(numString, fmt.Sprintf("$%d", len(numString)+1))
-		args = append(args, req.StartDate.Time)
+		c.add(`"start_date"`, req.StartDate.Time)
 	}
 	if req.EndDate.Valid {
-		createStrings = append(createStrings, `"end_date"`)
-		numString = append(numString, fmt.Sprintf("$%d", len(numString)+1))
-		args = append(args, req.EndDate.Time)
+		c.add(`"end_date"`, req.EndDate.Time)
 	}
 	if req.Category.Valid {
-		createStrings = append(createStrings, `"category"`)
-		numString = append(numString, fmt.Sprintf("$%d", len(numString)+1))
-		args = append(args, req.Category.String)
+		c.add(`"category"`, req.Category.String)
 	}
 
 	if req.SubCategory.Valid {
-		createStrings = append(createStrings, `"subcategory"`)
-		numString = append(numString, fmt.Sprintf("$%d", len(numString)+1))
-		args = append(args, req.SubCategory.String)
+		c.add(`"subcategory"`, req.SubCategory.String)
 	}
 
-	if len(args) != 0 {
-		createStrings = append(createStrings, "created_at")
-		numString = append(numString, fmt.Sprintf("$%d", len(numString)+1))
-		args = append(args, time.Now())
+	if !c.empty() {
+		c.add("created_at", time.Now())
 	}
 
-	concatedCreateString := strings.Join(createStrings, ",")
-	concatedNumString := strings.Join(numString, ",")
-
-	return concatedCreateString, concatedNumString, args
+	return c.insertLists()
 }
 
 func (o *OrdersDB) GetAllSpecialsByEmail(ctx context.Context, email string) ([]*Special, error) {
@@ -258,28 +282,4 @@ func (o *OrdersDB) GetAllSpecialsByEmail(ctx context.Context, email string) ([]*
 
 	return specials, nil
 
-}
-
-func (o *OrdersDB) GetUniqueEmailsFromSpecial(ctx context.Context) ([]string, error) {
-	var emails []string
-	rows, err := o.pool.Query(ctx, `SELECT DISTINCT specials.email from specials WHERE specials.email IS NOT NULL`)
-
-	if err != nil {
-		return emails, err
-	}
-	defer rows.Close()
-
-	for rows.Next() {
-		var email string
-		if err := rows.Scan(&email); err != nil {
-			return nil, err
-		}
-		emails = append(emails, email)
-	}
-
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-
-	return emails, nil
 }

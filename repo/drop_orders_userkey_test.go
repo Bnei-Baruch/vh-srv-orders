@@ -36,9 +36,9 @@ func TestGetAllOrders_KeycloakFilterFindsNewOrders(t *testing.T) {
 	assert.Equal(t, orderID, (*orders)[0].ID)
 }
 
-// Migration 31 drops orders.userkey; its down migration recreates the column
+// Migration 32 drops orders.userkey; its down migration recreates the column
 // from each order's account, leaving orders without an account NULL.
-func TestMigration31_DropsOrdersUserkey_AndReverts(t *testing.T) {
+func TestMigration32_DropsOrdersUserkey_AndReverts(t *testing.T) {
 	dbURL, err := testutil.NewTestOrdersDB(t, context.Background())
 	require.NoError(t, err)
 	db, err := NewOrdersDBUrl(context.Background(), dbURL, new(events.NoopEmitter))
@@ -60,7 +60,7 @@ func TestMigration31_DropsOrdersUserkey_AndReverts(t *testing.T) {
 		`SELECT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'orders' AND column_name = 'userkey')`).Scan(&exists))
 	require.False(t, exists, "test DB is migrated: the column is gone")
 
-	require.NoError(t, m.Migrate(29))
+	require.NoError(t, m.Migrate(31))
 
 	var key null.String
 	require.NoError(t, db.pool.QueryRow(ctx, `SELECT userkey FROM orders WHERE id = $1`, keyed).Scan(&key))

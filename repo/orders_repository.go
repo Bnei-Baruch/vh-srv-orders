@@ -29,18 +29,23 @@ type OrdersRepository interface {
 	LoadRenewalData(ctx context.Context, orderID uint) (*RenewalData, error)
 	CreateRenewalPayment(ctx context.Context, data *RenewalData, amount float64, currency, pricingVersion string, pricingEvaluation null.JSON, pmx string) (*Payment, error)
 	FinalizeRenewal(ctx context.Context, orderID uint, payment *Payment) error
+	MarkRenewalChargePending(ctx context.Context, orderID uint) error
+	GetChargePendingRenewals(ctx context.Context, createdBefore time.Time) ([]PendingCharge, error)
+	GetStrandedChargePendingOrders(ctx context.Context) ([]uint, error)
 	FlagOrdersToRenew(ctx context.Context, month int64, year int64) (int64, error)
 	FlagOrder(ctx context.Context, id int, flag string) error
 	GetFlaggedOrders(ctx context.Context) ([]Order, error)
 	GetOrderIDsToRenew(ctx context.Context) ([]uint, error)
 	GetOrderIDsWithPricingError(ctx context.Context) ([]uint, error)
+	GetScheduledOrderIDsDue(ctx context.Context) ([]uint, error)
+	CloseStaleScheduledOrders(ctx context.Context) ([]uint, error)
+	GetBlockedScheduledOrderIDs(ctx context.Context) ([]uint, error)
 	MarkResolvedForRenew(ctx context.Context, orderIDs []uint) error
 	GetTokensForOrders(ctx context.Context, orderIDs []int) (map[int]string, error)
 	ClearAllFlags(ctx context.Context) error
-	UpdateOrdersUserKeyFromAccounts(ctx context.Context) error
-	GetOrdersToSkipDouble(ctx context.Context, year, month int, lastDay time.Time) ([]string, error)
-	GetOrdersToSkipFresh(ctx context.Context, year, month int, lastDay time.Time) ([]string, error)
-	SkipOrdersByUserKey(ctx context.Context, userkey string) (int, error)
+	GetOrdersToSkipDouble(ctx context.Context, year, month int, lastDay time.Time) ([]int, error)
+	GetOrdersToSkipFresh(ctx context.Context, year, month int, lastDay time.Time) ([]int, error)
+	SkipOrdersByAccountID(ctx context.Context, accountID int) (int, error)
 
 	CreateV2Order(ctx context.Context, order Order) (int, error)
 
@@ -50,7 +55,7 @@ type OrdersRepository interface {
 
 	CreateSpecial(ctx context.Context, s Special) (int, error)
 	GetAllSpecialsByEmail(ctx context.Context, email string) ([]*Special, error)
-	GetUniqueEmailsFromSpecial(ctx context.Context) ([]string, error)
+	GetSpecialsStartingBetween(ctx context.Context, from, to time.Time) ([]*Special, error)
 
 	Close()
 }

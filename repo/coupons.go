@@ -16,29 +16,27 @@ import (
 )
 
 const couponColumns = `id, code, description, type, properties, enabled, redeem_from, redeem_until,
-	benefit_start, benefit_end, benefit_months, countries, max_redemptions, created_at, updated_at`
+	benefit_start, benefit_end, benefit_months, countries, max_redemptions, charge_on, created_at, updated_at`
 
 const couponColumnsC = `c.id, c.code, c.description, c.type, c.properties, c.enabled, c.redeem_from,
 	c.redeem_until, c.benefit_start, c.benefit_end, c.benefit_months, c.countries, c.max_redemptions,
-	c.created_at, c.updated_at`
+	c.charge_on, c.created_at, c.updated_at`
 
 func scanCoupon(row pgx.Row, c *Coupon) error {
 	return row.Scan(&c.ID, &c.Code, &c.Description, &c.Type, &c.Properties, &c.Enabled,
 		&c.RedeemFrom, &c.RedeemUntil, &c.BenefitStart, &c.BenefitEnd, &c.BenefitMonths,
-		&c.Countries, &c.MaxRedemptions, &c.CreatedAt, &c.UpdatedAt)
+		&c.Countries, &c.MaxRedemptions, &c.ChargeOn, &c.CreatedAt, &c.UpdatedAt)
 }
 
 func (o *OrdersDB) CreateCoupon(ctx context.Context, c Coupon) (*Coupon, error) {
-	err := o.pool.QueryRow(ctx,
+	err := scanCoupon(o.pool.QueryRow(ctx,
 		`INSERT INTO coupons (code, description, type, properties, enabled, redeem_from, redeem_until,
-			benefit_start, benefit_end, benefit_months, countries, max_redemptions)
-		 VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)
+			benefit_start, benefit_end, benefit_months, countries, max_redemptions, charge_on)
+		 VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)
 		 RETURNING `+couponColumns,
 		c.Code, c.Description, c.Type, c.Properties, c.Enabled, c.RedeemFrom, c.RedeemUntil,
-		c.BenefitStart, c.BenefitEnd, c.BenefitMonths, c.Countries, c.MaxRedemptions,
-	).Scan(&c.ID, &c.Code, &c.Description, &c.Type, &c.Properties, &c.Enabled,
-		&c.RedeemFrom, &c.RedeemUntil, &c.BenefitStart, &c.BenefitEnd, &c.BenefitMonths,
-		&c.Countries, &c.MaxRedemptions, &c.CreatedAt, &c.UpdatedAt)
+		c.BenefitStart, c.BenefitEnd, c.BenefitMonths, c.Countries, c.MaxRedemptions, c.ChargeOn,
+	), &c)
 	if err != nil {
 		var pgErr *pgconn.PgError
 		if errors.As(err, &pgErr) && pgErr.Code == "23505" {
@@ -85,7 +83,7 @@ func (o *OrdersDB) ListCoupons(ctx context.Context) ([]CouponListItem, error) {
 		c := &it.Coupon
 		if err := rows.Scan(&c.ID, &c.Code, &c.Description, &c.Type, &c.Properties, &c.Enabled,
 			&c.RedeemFrom, &c.RedeemUntil, &c.BenefitStart, &c.BenefitEnd, &c.BenefitMonths,
-			&c.Countries, &c.MaxRedemptions, &c.CreatedAt, &c.UpdatedAt,
+			&c.Countries, &c.MaxRedemptions, &c.ChargeOn, &c.CreatedAt, &c.UpdatedAt,
 			&it.RedemptionsCount, &it.BenefitsUntil); err != nil {
 			return nil, fmt.Errorf("rows.Scan: %w", err)
 		}
@@ -101,10 +99,10 @@ func (o *OrdersDB) UpdateCoupon(ctx context.Context, c Coupon) (*Coupon, error) 
 	err := scanCoupon(o.pool.QueryRow(ctx,
 		`UPDATE coupons SET code=$2, description=$3, type=$4, properties=$5, enabled=$6,
 			redeem_from=$7, redeem_until=$8, benefit_start=$9, benefit_end=$10, benefit_months=$11,
-			countries=$12, max_redemptions=$13, updated_at=now()
+			countries=$12, max_redemptions=$13, charge_on=$14, updated_at=now()
 		 WHERE id=$1 RETURNING `+couponColumns,
 		c.ID, c.Code, c.Description, c.Type, c.Properties, c.Enabled, c.RedeemFrom, c.RedeemUntil,
-		c.BenefitStart, c.BenefitEnd, c.BenefitMonths, c.Countries, c.MaxRedemptions), &out)
+		c.BenefitStart, c.BenefitEnd, c.BenefitMonths, c.Countries, c.MaxRedemptions, c.ChargeOn), &out)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil, common.ErrNoRowsAffected
@@ -127,11 +125,11 @@ func (o *OrdersDB) CountCouponRedemptions(ctx context.Context, couponID int) (in
 }
 
 // ListCouponRedemptions returns the redemptions for a coupon with the member's
-// email joined from the orders account.
+// email and name joined from the orders account.
 func (o *OrdersDB) ListCouponRedemptions(ctx context.Context, couponID int) ([]CouponRedemptionDetail, error) {
 	rows, err := o.pool.Query(ctx,
 		`SELECT r.id, r.coupon_id, r.keycloak_id, r.redeemed_at, r.benefit_start, r.benefit_end,
-			r.revoked_at, COALESCE(a."Email", '')
+			r.revoked_at, COALESCE(a."Email", ''), COALESCE(a."FirstName", ''), COALESCE(a."LastName", '')
 		 FROM coupon_redemptions r
 		 LEFT JOIN accounts a ON a."UserKey" = r.keycloak_id
 		 WHERE r.coupon_id = $1 ORDER BY r.id DESC`, couponID)
@@ -144,7 +142,7 @@ func (o *OrdersDB) ListCouponRedemptions(ctx context.Context, couponID int) ([]C
 	for rows.Next() {
 		var d CouponRedemptionDetail
 		if err := rows.Scan(&d.ID, &d.CouponID, &d.KeycloakID, &d.RedeemedAt, &d.BenefitStart,
-			&d.BenefitEnd, &d.RevokedAt, &d.Email); err != nil {
+			&d.BenefitEnd, &d.RevokedAt, &d.Email, &d.FirstName, &d.LastName); err != nil {
 			return nil, fmt.Errorf("rows.Scan: %w", err)
 		}
 		details = append(details, d)
@@ -157,6 +155,24 @@ func (o *OrdersDB) RevokeRedemption(ctx context.Context, couponID, redemptionID 
 	res, err := o.pool.Exec(ctx,
 		`UPDATE coupon_redemptions SET revoked_at = now()
 		 WHERE id = $1 AND coupon_id = $2 AND revoked_at IS NULL`, redemptionID, couponID)
+	if err != nil {
+		return fmt.Errorf("o.pool.Exec: %w", err)
+	}
+	if res.RowsAffected() == 0 {
+		return common.ErrNoRowsAffected
+	}
+	return nil
+}
+
+// RestoreRedemption undoes RevokeRedemption. The row never left the cap and
+// UNIQUE(coupon_id, keycloak_id) blocks a new redemption, so this is the only
+// way back. An ended benefit_end or a disabled coupon still yields no discount,
+// a scheduled order CloseStaleScheduledOrders already closed stays closed, and
+// redeem's helphaver refusal is not re-checked: the admin decides.
+func (o *OrdersDB) RestoreRedemption(ctx context.Context, couponID, redemptionID int) error {
+	res, err := o.pool.Exec(ctx,
+		`UPDATE coupon_redemptions SET revoked_at = NULL
+		 WHERE id = $1 AND coupon_id = $2 AND revoked_at IS NOT NULL`, redemptionID, couponID)
 	if err != nil {
 		return fmt.Errorf("o.pool.Exec: %w", err)
 	}
@@ -194,10 +210,11 @@ func (o *OrdersDB) GetMyCoupons(ctx context.Context, keycloakID string) ([]MyCou
 // currently inside their benefit window on an enabled coupon.
 func (o *OrdersDB) GetActiveCouponRedemptions(ctx context.Context, keycloakID string) ([]ActiveCouponRedemption, error) {
 	rows, err := o.pool.Query(ctx,
-		`SELECT r.id, c.id, c.code, c.type, c.properties, r.benefit_end
+		`SELECT r.id, c.id, c.code, c.type, c.properties, r.benefit_end, c.charge_on
 		 FROM coupon_redemptions r JOIN coupons c ON c.id = r.coupon_id
 		 WHERE r.keycloak_id = $1 AND r.revoked_at IS NULL AND c.enabled
-			AND r.benefit_start <= now() AND now() < r.benefit_end`, keycloakID)
+			AND r.benefit_start <= now() AND now() < r.benefit_end`,
+		keycloakID)
 	if err != nil {
 		return nil, fmt.Errorf("o.pool.Query: %w", err)
 	}
@@ -206,7 +223,7 @@ func (o *OrdersDB) GetActiveCouponRedemptions(ctx context.Context, keycloakID st
 	active := []ActiveCouponRedemption{}
 	for rows.Next() {
 		var a ActiveCouponRedemption
-		if err := rows.Scan(&a.RedemptionID, &a.CouponID, &a.Code, &a.Type, &a.Properties, &a.BenefitEnd); err != nil {
+		if err := rows.Scan(&a.RedemptionID, &a.CouponID, &a.Code, &a.Type, &a.Properties, &a.BenefitEnd, &a.ChargeOn); err != nil {
 			return nil, fmt.Errorf("rows.Scan: %w", err)
 		}
 		active = append(active, a)
@@ -234,45 +251,93 @@ func (o *OrdersDB) RedeemCoupon(ctx context.Context, keycloakID, code, country s
 		return nil, fmt.Errorf("tx.QueryRow.Scan: %w", err)
 	}
 
-	now := time.Now()
-	if !c.Enabled || now.Before(c.RedeemFrom) || now.After(c.RedeemUntil) {
-		return nil, common.ErrCouponInvalid
+	prior, err := priorRedemption(ctx, tx, c, keycloakID)
+	if err != nil {
+		return nil, err
 	}
-	if !countryAllowed(c.Countries, country) {
-		if country == "" {
-			return nil, common.ErrCouponCountryRequired
-		}
-		return nil, common.ErrCouponCountryMismatch
+	if prior != nil {
+		return prior, common.ErrCouponAlreadyRedeemed
 	}
-
-	var count int
-	if err := tx.QueryRow(ctx, `SELECT COUNT(*) FROM coupon_redemptions WHERE coupon_id = $1`, c.ID).Scan(&count); err != nil {
-		return nil, fmt.Errorf("tx.QueryRow count: %w", err)
-	}
-	if count >= c.MaxRedemptions {
-		return nil, common.ErrCouponExhausted
+	if err := o.redeemable(ctx, tx, c, keycloakID, country); err != nil {
+		return nil, err
 	}
 
-	start, end, err := coupon.BenefitWindow(c.BenefitMonths.Ptr(), timePtr(c.BenefitStart), timePtr(c.BenefitEnd), now)
+	// A pay-at-course-end coupon's months start in the charge month. A member
+	// the monthly run already charges gets the coupon on that order instead.
+	benefitFrom := time.Now()
+	if c.ChargeOn.Valid {
+		benefitFrom = c.ChargeOn.Time
+	}
+
+	start, end, err := coupon.BenefitWindow(c.BenefitMonths.Ptr(), timePtr(c.BenefitStart), timePtr(c.BenefitEnd), benefitFrom)
 	if err != nil {
 		return nil, fmt.Errorf("coupon.BenefitWindow: %w", err)
 	}
 
-	r := CouponRedemption{CouponID: c.ID, KeycloakID: keycloakID}
+	r := CouponRedemption{CouponID: c.ID, KeycloakID: keycloakID, ChargeOn: c.ChargeOn}
 	err = tx.QueryRow(ctx,
 		`INSERT INTO coupon_redemptions (coupon_id, keycloak_id, benefit_start, benefit_end)
 		 VALUES ($1,$2,$3,$4) RETURNING id, redeemed_at, benefit_start, benefit_end`,
 		c.ID, keycloakID, start, end,
 	).Scan(&r.ID, &r.RedeemedAt, &r.BenefitStart, &r.BenefitEnd)
 	if err != nil {
-		var pgErr *pgconn.PgError
-		if errors.As(err, &pgErr) && pgErr.Code == "23505" {
-			return nil, common.ErrCouponAlreadyRedeemed
-		}
 		return nil, fmt.Errorf("tx.QueryRow insert: %w", err)
 	}
 
 	return &r, tx.Commit(ctx)
+}
+
+// priorRedemption is keycloakID's earlier redemption of c, or nil. It carries
+// the charge day only while the page may still register with it (not revoked,
+// coupon enabled, day ahead), even once the coupon is full or closed.
+func priorRedemption(ctx context.Context, tx pgx.Tx, c Coupon, keycloakID string) (*CouponRedemption, error) {
+	var live bool
+	err := tx.QueryRow(ctx, `SELECT revoked_at IS NULL FROM coupon_redemptions WHERE coupon_id = $1 AND keycloak_id = $2`,
+		c.ID, keycloakID).Scan(&live)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("tx.QueryRow: %w", err)
+	}
+	r := &CouponRedemption{CouponID: c.ID, KeycloakID: keycloakID}
+	if live && c.Enabled && c.ChargeOn.Valid && c.ChargeOn.Time.After(time.Now()) {
+		r.ChargeOn = c.ChargeOn
+	}
+	return r, nil
+}
+
+// redeemable refuses c to keycloakID now, from country: closed, out of its
+// countries, a pay-at-course-end coupon for a helphaver (product decision
+// 12-06), or full.
+func (o *OrdersDB) redeemable(ctx context.Context, tx pgx.Tx, c Coupon, keycloakID, country string) error {
+	now := time.Now()
+	if !c.Enabled || now.Before(c.RedeemFrom) || now.After(c.RedeemUntil) {
+		return common.ErrCouponInvalid
+	}
+	if !countryAllowed(c.Countries, country) {
+		if country == "" {
+			return common.ErrCouponCountryRequired
+		}
+		return common.ErrCouponCountryMismatch
+	}
+	if c.ChargeOn.Valid {
+		var helphaver bool
+		if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM hh_grants
+			WHERE keycloak_id = $1 AND start_date <= now() AND end_date > now())`, keycloakID).Scan(&helphaver); err != nil {
+			return fmt.Errorf("tx.QueryRow [helphaver]: %w", err)
+		} else if helphaver {
+			return common.ErrCouponHelphaver
+		}
+	}
+	var count int
+	if err := tx.QueryRow(ctx, `SELECT COUNT(*) FROM coupon_redemptions WHERE coupon_id = $1`, c.ID).Scan(&count); err != nil {
+		return fmt.Errorf("tx.QueryRow count: %w", err)
+	}
+	if count >= c.MaxRedemptions {
+		return common.ErrCouponExhausted
+	}
+	return nil
 }
 
 func countryAllowed(countries []string, country string) bool {

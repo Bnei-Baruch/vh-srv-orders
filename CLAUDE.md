@@ -33,7 +33,7 @@ Non-obvious placements: business logic orchestration lives in `domain/` (`billin
 - Prefer early returns to reduce nesting
 
 ### Interfaces
-- **Declare an interface in the package that calls it, listing only the methods that package calls.** `*OrdersDB` satisfies it implicitly — nothing is added to `repo/`. See `domain.AccountsRepo` (4 methods), `domain/pricing`'s three providers (1 each), `api.couponRepo` (11)
+- **Declare an interface in the package that calls it, listing only the methods that package calls.** `*OrdersDB` satisfies it implicitly — nothing is added to `repo/`. See `domain.AccountsRepo` (4 methods), `domain/pricing`'s three providers (1 each), `api.couponRepo` (12)
 - Don't put `Close()` in a consumer interface. The pool's lifetime belongs to `App.Shutdown` and the `cmd` entrypoints
 - Unexported is the default for a consumer interface; export it only when its mock is generated or another package must name the type. Mockery follows the interface's own visibility, so an unexported interface yields an unexported mock — which is unreachable from `internal/mocks` and therefore useless to the consumer's tests. That is why `domain.AccountsRepo` is exported and `domain/pricing`'s providers, which have no mocks, are not. `.mockery.yml` generates exported interfaces only (`include-interface-regex: '^[A-Z]'`), so an unexported helper interface such as repo's `execer` gets no mock
 - `OrdersRepository` (`repo/orders_repository.go`) is the pre-existing fat interface. Add a new `*OrdersDB` method there only if `domain/billing`, `cmd` or `importers` calls it; if the caller is `api` or one of the narrow interfaces above, it does not belong in `OrdersRepository` at all
@@ -98,7 +98,7 @@ Logger is enriched per-request in middleware with `request_id`. Workers add `wor
 
 `App.repo` and `OrdersAPI.repo` hold the concrete `*repo.OrdersDB`: nothing substitutes them (the api tests use real Postgres), and typing them as the interface is what forced every narrow interface's methods to stay on `OrdersRepository` too.
 
-Consumer-declared storage interfaces, each holding what one package calls: `domain.AccountsRepo` (4), `domain/pricing`'s `manualDiscountProvider` / `hhGrantProvider` / `couponProvider` (1 each), `api.couponRepo` (11). `*OrdersDB` satisfies all of them implicitly. Only `AccountsRepo` is exported, because it is the only one with a generated mock.
+Consumer-declared storage interfaces, each holding what one package calls: `domain.AccountsRepo` (4), `domain/pricing`'s `manualDiscountProvider` / `hhGrantProvider` / `couponProvider` (1 each), `api.couponRepo` (12). `*OrdersDB` satisfies all of them implicitly. Only `AccountsRepo` is exported, because it is the only one with a generated mock.
 
 Small interfaces for external dependencies: `PelecardAPI` (1), `ProfileService` (3), `EventEmitter` (2), `EventHandler` (2), `ChargeExecutor` (1), `TokenSource` (2). Defined in the same package as their primary implementation — these exist to substitute the implementation, so they belong to it.
 
@@ -243,7 +243,7 @@ return tx.Commit(ctx)
 
 ### Dynamic query building
 
-Conditional fields based on `null.*.Valid`. Uses `prepare*Query` helpers that build column lists, placeholders, and args slices. Not an ORM — just string building with `fmt.Sprintf` and positional `$N` params.
+Conditional fields based on `null.*.Valid`. `prepare*Query` helpers collect each set field with `colVals.add(col, value)` (`repo/query_args.go`) and render INSERT column/placeholder lists with `insertLists()` or an UPDATE SET list with `setList()`. Not an ORM — column names are code constants, values are positional `$N` params.
 
 ### Events from repo
 
@@ -378,6 +378,7 @@ Monthly billing uses a two-phase architecture:
 billing start                        # Full workflow: flag → skip → muhlafim → charge
 billing retry-pricing-errors         # Retry only orders flagged pricing_error
 billing reconcile --log-file <path>  # Parse CHARGE_SUCCESS_DB_FAIL log markers, retry FinalizeRenewal
+billing reconcile-pending            # Settle charge_pending orders by asking external_payments
 ```
 
 Shared flags on `billing` parent: `--dry-run`, `--max-workers`.
@@ -387,6 +388,7 @@ Shared flags on `billing` parent: `--dry-run`, `--max-workers`.
 - `CHARGE_SUCCESS_DB_FAIL` — structured slog marker when gateway succeeds but `FinalizeRenewal` fails. Contains order_id, payment_id, amount, currency, terminal. Reconciled via `billing reconcile`.
 - `pricing_error` flag — set on orders where `LoadRenewalData` or `Resolve` fails. Retried via `billing retry-pricing-errors`.
 - `ErrPrePayment` / `ErrPostPayment` — sentinel errors controlling terminal fallback behavior.
+- `pelecard.ErrOutcomeUnknown` — the charge may have gone through: external_payments answered `pending`, answered 5xx or something unreadable, or the connection dropped after sending. Never a decline and never a reason to try EMV: the payment stays `pending`, the order is flagged `charge_pending` (out of `torenew`, so a re-run does not charge it again) and a `CHARGE_OUTCOME_UNKNOWN` marker is logged. `billing reconcile-pending` asks `GET /vh/charge/:user_key?reference=` and finalizes: `valid` → success; `invalid`/`cancel`/`error`/no such request → failed, back to `torenew`; `new`/`in-process` → left held. A failure to connect (dial) or a 4xx is pre-charge and still falls back.
 
 ### Priority contribution fetching
 

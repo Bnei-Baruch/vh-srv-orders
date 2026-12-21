@@ -92,3 +92,28 @@ func TestSpecialGetAll_RejectsNonIntegerPaging(t *testing.T) {
 	require.NotNil(t, GET_ROOT(t, a, "/v2/special/?limit=abc", http.StatusBadRequest))
 	require.NotNil(t, GET_ROOT(t, a, "/v2/special/?skip=abc", http.StatusBadRequest))
 }
+
+// Every read route returns created_at: vh-payment-bo shows it in its specials
+// table, and the list and the id and keycloak_id searches left it null.
+func TestSpecialReads_ReturnCreatedAt(t *testing.T) {
+	a := NewTestApp(t)
+	defer CloseTestApp(a)
+	createSpecials(t, a, 1)
+	list := GET_ROOT(t, a, "/v2/special/?limit=1", http.StatusOK)["data"].([]interface{})
+	require.Len(t, list, 1)
+	id := list[0].(map[string]interface{})["id"]
+
+	for _, path := range []string{
+		"/v2/special/",
+		"/v2/special/?limit=1",
+		fmt.Sprintf("/v2/special/id/%v", id),
+		"/v2/special/keycloak_id/kc-list-0",
+		"/v2/special/email/list0@example.com",
+	} {
+		t.Run(path, func(t *testing.T) {
+			rows := GET_ROOT(t, a, path, http.StatusOK)["data"].([]interface{})
+			require.Len(t, rows, 1)
+			assert.NotNil(t, rows[0].(map[string]interface{})["created_at"])
+		})
+	}
+}

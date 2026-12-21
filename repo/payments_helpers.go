@@ -954,10 +954,10 @@ func prepareHelpHaverPaymentCreateQuery(req RequestOrder, paymentID int, status 
 		c.add(`payment_id`, paymentID)
 	}
 	if req.ValidationMessage.Valid {
-		c.add(`validation_message`, req.Receipt.String)
+		c.add(`validation_message`, req.ValidationMessage.String)
 	}
 	if req.RejectionMessage.Valid {
-		c.add(`rejection_message`, req.ExtraInfo.String)
+		c.add(`rejection_message`, req.RejectionMessage.String)
 	}
 
 	return c.insertLists()

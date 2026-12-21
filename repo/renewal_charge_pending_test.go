@@ -208,7 +208,7 @@ func TestFinalizeRenewal_DeclineLeavesOtherFlagsAlone(t *testing.T) {
 func TestFlagStep_KeepsAHeldOrderHeld(t *testing.T) {
 	db, ctx := newTestDB(t)
 	_, orderID, _ := setupRenewalTestData(t, db, ctx)
-	_, err := db.pool.Exec(ctx, `UPDATE orders SET userkey = 'uk-held', "ProductType" = $1,
+	_, err := db.pool.Exec(ctx, `UPDATE orders SET "ProductType" = $1,
 		"Status" = $2, "PaymentDate" = now() - interval '2 months' WHERE id = $3`,
 		common.ProductTypeGlobalMembership, common.OrderStatusPaid, orderID)
 	require.NoError(t, err)

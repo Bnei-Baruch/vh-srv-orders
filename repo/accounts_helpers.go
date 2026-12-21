@@ -397,10 +397,6 @@ func (o *OrdersDB) MergeAccountsOrders(ctx context.Context, req AccountMergeRequ
 		return fmt.Errorf("UPDATE orders AccountIds update : %w", err)
 	}
 
-	_, err = tx.Exec(ctx, `UPDATE orders SET "userkey" = $1 WHERE "userkey" = $2`, req.DestinationKeycloakID, req.SourceKeycloakID)
-	if err != nil {
-		return fmt.Errorf("UPDATE orders userKeys update : %w", err)
-	}
 	_, err = tx.Exec(ctx, `UPDATE transaction SET account_id = $1 WHERE account_id = $2`, destinationAccountID, sourceAccountID)
 	if err != nil {
 		return fmt.Errorf("UPDATE transaction : %w", err)
@@ -423,7 +419,7 @@ func (o *OrdersDB) MergeAccountsOrders(ctx context.Context, req AccountMergeRequ
 		}
 	}
 
-	// The specials that stay move to the destination, as orders.userkey does:
+	// The specials that stay move to the destination, as the orders do:
 	// ending and listing specials, and the activator's create_special, all go
 	// by keycloak_id, and the source's id is about to stop existing.
 	if _, err = tx.Exec(ctx, `UPDATE specials SET keycloak_id = $1 WHERE keycloak_id = $2`, req.DestinationKeycloakID, req.SourceKeycloakID); err != nil {

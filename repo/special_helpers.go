@@ -95,7 +95,7 @@ func (o *OrdersDB) DeleteSpecialsByKeycloakId(ctx context.Context, keycloakID st
 
 func (o *OrdersDB) GetSpecialsById(ctx context.Context, id string) ([]*Special, error) {
 	var specials []*Special
-	rows, err := o.pool.Query(ctx, `SELECT id, keycloak_id, email, start_date,end_date,category,subcategory from specials where id = $1`, id)
+	rows, err := o.pool.Query(ctx, `SELECT id, keycloak_id, email, start_date,end_date,category,subcategory,created_at from specials where id = $1`, id)
 
 	if err != nil {
 		return nil, err
@@ -104,7 +104,7 @@ func (o *OrdersDB) GetSpecialsById(ctx context.Context, id string) ([]*Special, 
 
 	for rows.Next() {
 		var spe Special
-		if err := rows.Scan(&spe.Id, &spe.KeycloakId, &spe.Email, &spe.StartDate, &spe.EndDate, &spe.Category, &spe.SubCategory); err != nil {
+		if err := rows.Scan(&spe.Id, &spe.KeycloakId, &spe.Email, &spe.StartDate, &spe.EndDate, &spe.Category, &spe.SubCategory, &spe.CreatedAt); err != nil {
 			return nil, err
 		}
 		specials = append(specials, &spe)
@@ -119,7 +119,7 @@ func (o *OrdersDB) GetSpecialsById(ctx context.Context, id string) ([]*Special, 
 
 func (o *OrdersDB) GetSpecialsByKeycloakId(ctx context.Context, keycloakID string) ([]*Special, error) {
 	var specials []*Special
-	rows, err := o.pool.Query(ctx, `SELECT id, keycloak_id, email, start_date,end_date,category,subcategory from specials where keycloak_id = $1`, keycloakID)
+	rows, err := o.pool.Query(ctx, `SELECT id, keycloak_id, email, start_date,end_date,category,subcategory,created_at from specials where keycloak_id = $1`, keycloakID)
 
 	if err != nil {
 		return nil, err
@@ -128,7 +128,7 @@ func (o *OrdersDB) GetSpecialsByKeycloakId(ctx context.Context, keycloakID strin
 
 	for rows.Next() {
 		var spe Special
-		if err := rows.Scan(&spe.Id, &spe.KeycloakId, &spe.Email, &spe.StartDate, &spe.EndDate, &spe.Category, &spe.SubCategory); err != nil {
+		if err := rows.Scan(&spe.Id, &spe.KeycloakId, &spe.Email, &spe.StartDate, &spe.EndDate, &spe.Category, &spe.SubCategory, &spe.CreatedAt); err != nil {
 			return nil, err
 		}
 		specials = append(specials, &spe)
@@ -149,7 +149,7 @@ func (o *OrdersDB) GetAllSpecials(ctx context.Context, skip, limit int) ([]*Spec
 	if limit > 0 {
 		limitArg = limit
 	}
-	rows, err := o.pool.Query(ctx, `SELECT id, keycloak_id, email, start_date,end_date,category,subcategory from specials
+	rows, err := o.pool.Query(ctx, `SELECT id, keycloak_id, email, start_date,end_date,category,subcategory,created_at from specials
 		 ORDER BY created_at DESC, id DESC LIMIT $1::int OFFSET $2`, limitArg, skip)
 	if err != nil {
 		return specials, err
@@ -158,7 +158,7 @@ func (o *OrdersDB) GetAllSpecials(ctx context.Context, skip, limit int) ([]*Spec
 
 	for rows.Next() {
 		var spe Special
-		if err := rows.Scan(&spe.Id, &spe.KeycloakId, &spe.Email, &spe.StartDate, &spe.EndDate, &spe.Category, &spe.SubCategory); err != nil {
+		if err := rows.Scan(&spe.Id, &spe.KeycloakId, &spe.Email, &spe.StartDate, &spe.EndDate, &spe.Category, &spe.SubCategory, &spe.CreatedAt); err != nil {
 			return specials, err
 		}
 		specials = append(specials, &spe)

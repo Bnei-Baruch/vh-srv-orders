@@ -138,6 +138,28 @@ func TestUpdateHelpHavePayment_WritesSetFieldsOnly(t *testing.T) {
 	assert.Equal(t, "no proof", rejection.String)
 }
 
+// The help-haver messages used to be written from the offline-payment fields,
+// Receipt and ExtraInfo, which are set here to tell them apart.
+func TestCreatePayment_HelpHaverWritesItsOwnMessages(t *testing.T) {
+	db, ctx := newTestDB(t)
+	orderID := seedBuilderOrder(t, db, ctx, "hh-create@test.test")
+	p, err := db.CreatePayment(ctx, RequestOrder{
+		PaymentType:       null.StringFrom(common.PaymentTypeHelpHaver),
+		ValidationMessage: null.StringFrom("proof checked"),
+		RejectionMessage:  null.StringFrom("second proof missing"),
+		Receipt:           null.StringFrom("receipt-not-a-message"),
+		ExtraInfo:         null.StringFrom("extra-not-a-message"),
+	}, orderID)
+	require.NoError(t, err)
+
+	var validation, rejection null.String
+	require.NoError(t, db.pool.QueryRow(ctx,
+		`SELECT validation_message, rejection_message FROM payments_helphaver WHERE payment_id=$1`, p.ID).
+		Scan(&validation, &rejection))
+	assert.Equal(t, "proof checked", validation.String)
+	assert.Equal(t, "second proof missing", rejection.String)
+}
+
 func TestUpdateHelpHavePayment_NothingToUpdate(t *testing.T) {
 	db, ctx := newTestDB(t)
 	assert.ErrorIs(t, db.UpdateHelpHavePayment(ctx, PaymentUpdate{PaymentID: null.IntFrom(1)}), common.ErrInvalidValues)

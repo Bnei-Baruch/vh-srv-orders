@@ -88,12 +88,17 @@ func postAsRoot(a *App, path, body string) *httptest.ResponseRecorder {
 // logging middleware's request record.
 func captureRequestLog(t *testing.T) *bytes.Buffer {
 	var buf bytes.Buffer
+	setDefaultLogger(t, slog.NewJSONHandler(&buf, nil))
+	return &buf
+}
+
+// setDefaultLogger makes h the default slog handler until the test ends.
+func setDefaultLogger(t *testing.T, h slog.Handler) {
 	// slog.SetDefault also points the std log package at the new handler, and
 	// setting slog's default back does not undo that, so restore log as well.
 	real, w, f := slog.Default(), log.Writer(), log.Flags()
 	t.Cleanup(func() { slog.SetDefault(real); log.SetOutput(w); log.SetFlags(f) })
-	slog.SetDefault(slog.New(slog.NewJSONHandler(&buf, nil)))
-	return &buf
+	slog.SetDefault(slog.New(h))
 }
 
 // requestErrors returns the errs of the logged "request" record. They are what

@@ -85,7 +85,25 @@ var (
 	logTime      = regexp.MustCompile(`time=\S+ `)
 	logLatency   = regexp.MustCompile(`latency=\S+`)
 	generatedRID = regexp.MustCompile(`request_id=[A-Za-z0-9]{22}\b`)
+	logRoute     = regexp.MustCompile(`route=\S+`)
+	ginParam     = regexp.MustCompile(`:(\w+)`)
+	logErrs      = regexp.MustCompile(`errs="[^"]*"`)
+	ginErrNumber = regexp.MustCompile(`Error #\d+: `)
 )
+
+// routerNeutral takes gin's own spelling out of a log line and keeps what it
+// says: :id becomes {id}, as in the router snapshot, and errs lists the
+// attached errors one per line, without "Error #01: " and the last newline.
+// The replacement need not imitate either.
+func routerNeutral(line string) string {
+	line = logRoute.ReplaceAllStringFunc(line, func(route string) string {
+		return ginParam.ReplaceAllString(route, "{$1}")
+	})
+	return logErrs.ReplaceAllStringFunc(line, func(errs string) string {
+		errs = ginErrNumber.ReplaceAllString(errs, "")
+		return strings.Replace(errs, `\n"`, `"`, 1)
+	})
+}
 
 func TestErrorPath(t *testing.T) {
 	transport := &captureTransport{}
@@ -95,9 +113,7 @@ func TestErrorPath(t *testing.T) {
 	t.Cleanup(func() { _ = sentry.Init(sentry.ClientOptions{}) })
 
 	var logs bytes.Buffer
-	previous := slog.Default()
-	slog.SetDefault(slog.New(slog.NewTextHandler(&logs, nil)))
-	t.Cleanup(func() { slog.SetDefault(previous) })
+	setDefaultLogger(t, slog.NewTextHandler(&logs, nil))
 
 	h := errorPathHandler(t)
 	var blocks []string
@@ -146,7 +162,7 @@ func errorPathRecord(sc errorPathScenario, w *httptest.ResponseRecorder, logs st
 		line = logTime.ReplaceAllString(line, "")
 		line = logLatency.ReplaceAllString(line, "latency=<d>")
 		line = generatedRID.ReplaceAllString(line, "request_id=<generated>")
-		line = sortedParams(line)
+		line = sortedParams(routerNeutral(line))
 		b.WriteString("\n  log: " + line)
 	}
 	for _, e := range events {

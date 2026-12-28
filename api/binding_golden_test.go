@@ -38,6 +38,7 @@ func bindingTargets() []bindingTarget {
 		{"repo.ManualDiscountReq", "json", func() any { return new(repo.ManualDiscountReq) }},
 		{"repo.RequestOrder", "json", func() any { return new(repo.RequestOrder) }},
 		{"repo.RequestToken", "json", func() any { return new(repo.RequestToken) }},
+		{"repo.RequestUpdateToken", "json", func() any { return new(repo.RequestUpdateToken) }},
 		{"repo.RequestPaid", "json", func() any { return new(repo.RequestPaid) }},
 		{"repo.SpecialKeycloakIdUpdate", "json", func() any { return new(repo.SpecialKeycloakIdUpdate) }},
 		{"repo.Special", "json", func() any { return new(repo.Special) }},

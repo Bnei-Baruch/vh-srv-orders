@@ -27,14 +27,16 @@ func (rejectingVerifier) Verify(context.Context, string) (*oidc.IDToken, error) 
 }
 
 // probedHandler is the production chain with a probe after the global
-// middleware: a routed request stops there with 204 and the matched pattern in
-// X-Route, before authentication and the handler.
+// middleware: a routed request stops there with 204, the matched pattern in
+// X-Route and the context values set in X-Ctx, before authentication and the
+// handler.
 func probedHandler(t *testing.T, mode string) http.Handler {
 	t.Helper()
 	a := newSnapshotApp(mode)
 	a.gEngine.Use(func(c *gin.Context) {
 		if path := c.FullPath(); path != "" {
 			c.Header("X-Route", c.Request.Method+" "+muxPattern(path))
+			c.Header("X-Ctx", contextValues(c.Request.Context()))
 			c.AbortWithStatus(http.StatusNoContent)
 		}
 	})

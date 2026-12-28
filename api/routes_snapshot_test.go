@@ -1,6 +1,7 @@
 package api
 
 import (
+	"context"
 	"flag"
 	"fmt"
 	"io"
@@ -11,6 +12,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/Bnei-Baruch/vh-srv-orders/common"
 )
 
 var updateSnapshot = flag.Bool("update", false, "rewrite the router snapshots in testdata/ from the current router")
@@ -21,10 +24,12 @@ var updateSnapshot = flag.Bool("update", false, "rewrite the router snapshots in
 // refusal. It exists so the router can be replaced (gin -> net/http) and the
 // replacement held to the same answers, line by line.
 //
-// No handler runs, so no database is needed. Routed requests stop at a probe
-// that answers 204 with the matched pattern in X-Route once routing is done,
-// before authentication; only requests that are refused before a handler (no
-// token, a rejected token, no route) go through the full chain. This file
+// Routed requests stop at a probe that answers 204 once routing is done, before
+// authentication, with the matched pattern in X-Route and the request context
+// values set so far in X-Ctx. Every route also goes through the full chain
+// without a token, which shows which side of the authentication it is on: 401,
+// or its handler's answer for /checkout/notify, the only public route. That
+// handler refuses the empty body first, so no database is needed. This file
 // knows nothing about the router: it talks to probedHandler and fullHandler,
 // which the router's own file provides.
 //
@@ -34,9 +39,12 @@ var updateSnapshot = flag.Bool("update", false, "rewrite the router snapshots in
 // A deliberate change is made by running with -update and committing the
 // golden diff, which then shows exactly what moved.
 func TestRouterSnapshot(t *testing.T) {
-	previous := slog.Default()
-	slog.SetDefault(slog.New(slog.NewTextHandler(io.Discard, nil)))
-	t.Cleanup(func() { slog.SetDefault(previous) })
+	setDefaultLogger(t, slog.NewTextHandler(io.Discard, nil))
+
+	// The public route's answer to an unsigned notice depends on it.
+	enforce := common.Config.CheckoutNotifyHMACEnforce
+	common.Config.CheckoutNotifyHMACEnforce = false
+	t.Cleanup(func() { common.Config.CheckoutNotifyHMACEnforce = enforce })
 
 	for _, mode := range []string{"release", "debug"} {
 		t.Run(mode, func(t *testing.T) {
@@ -57,9 +65,7 @@ func snapshotLines(t *testing.T, mode string) []string {
 
 	for _, rc := range snapshotRoutes {
 		add(probed, "probe", httptest.NewRequest(rc.method, rc.path, nil))
-		if rc.guard == guardAuth {
-			add(full, "full", httptest.NewRequest(rc.method, rc.path, nil))
-		}
+		add(full, "full", httptest.NewRequest(rc.method, rc.path, nil))
 	}
 
 	for _, path := range snapshotPaths() {
@@ -126,88 +132,81 @@ func checkSnapshot(t *testing.T, golden string, lines []string) {
 	}
 }
 
-type guard int
-
-const (
-	guardNone guard = iota // public: reaches its handler, so probed only
-	guardAuth              // behind middleware.Authentication
-)
-
 type routeCase struct {
 	method, path string
-	guard        guard
 }
 
 // snapshotRoutes is every route the service serves, with a concrete path for
 // the ones that take parameters. The router's own test checks that nothing it
 // routes is missing from here.
 var snapshotRoutes = []routeCase{
-	{"POST", "/checkout/notify", guardNone},
-	{"GET", "/health", guardAuth},
-	{"GET", "/orders/count/all", guardAuth},
-	{"POST", "/orders/flag", guardAuth},
-	{"POST", "/orders/paid", guardAuth},
-	{"GET", "/payments/activities", guardAuth},
-	{"GET", "/payments/all/a@example.org", guardAuth},
-	{"GET", "/payments/payment/m-1", guardAuth},
-	{"GET", "/status/a@example.org", guardAuth},
-	{"POST", "/v2/account/", guardAuth},
-	{"GET", "/v2/account/7", guardAuth},
-	{"PATCH", "/v2/account/7", guardAuth},
-	{"DELETE", "/v2/account/7", guardAuth},
-	{"DELETE", "/v2/account/7/hard", guardAuth},
-	{"GET", "/v2/account/email/a@example.org", guardAuth},
-	{"POST", "/v2/account/merge", guardAuth},
-	{"GET", "/v2/accounts", guardAuth},
-	{"POST", "/v2/card_detail/", guardAuth},
-	{"GET", "/v2/card_detail/7", guardAuth},
-	{"PATCH", "/v2/card_detail/7", guardAuth},
-	{"DELETE", "/v2/card_detail/7", guardAuth},
-	{"GET", "/v2/card_details", guardAuth},
-	{"GET", "/v2/coupon/", guardAuth},
-	{"POST", "/v2/coupon/", guardAuth},
-	{"PATCH", "/v2/coupon/7", guardAuth},
-	{"DELETE", "/v2/coupon/7/redemption/9", guardAuth},
-	{"GET", "/v2/coupon/7/redemptions", guardAuth},
-	{"GET", "/v2/coupon/mine", guardAuth},
-	{"POST", "/v2/coupon/redeem", guardAuth},
-	{"DELETE", "/v2/hh_grant/kc-1", guardAuth},
-	{"GET", "/v2/hh_request/", guardAuth},
-	{"POST", "/v2/hh_request/", guardAuth},
-	{"POST", "/v2/hh_request/7/conclude", guardAuth},
-	{"GET", "/v2/manual_discount/", guardAuth},
-	{"POST", "/v2/manual_discount/", guardAuth},
-	{"DELETE", "/v2/manual_discount/kc-1", guardAuth},
-	{"POST", "/v2/operation/", guardAuth},
-	{"POST", "/v2/operation/revert", guardAuth},
-	{"POST", "/v2/order/", guardAuth},
-	{"GET", "/v2/order/7", guardAuth},
-	{"PATCH", "/v2/order/7", guardAuth},
-	{"DELETE", "/v2/order/7", guardAuth},
-	{"POST", "/v2/order/7/cancel-scheduled", guardAuth},
-	{"POST", "/v2/order/offline", guardAuth},
-	{"POST", "/v2/order/update_token", guardAuth},
-	{"GET", "/v2/orders", guardAuth},
-	{"PATCH", "/v2/payment/", guardAuth},
-	{"GET", "/v2/payment/7", guardAuth},
-	{"DELETE", "/v2/payment/7", guardAuth},
-	{"GET", "/v2/payments", guardAuth},
-	{"GET", "/v2/pricing/monthly/kc-1", guardAuth},
-	{"GET", "/v2/special/", guardAuth},
-	{"POST", "/v2/special/", guardAuth},
-	{"DELETE", "/v2/special/7", guardAuth},
-	{"DELETE", "/v2/special/delete/kc-1", guardAuth},
-	{"GET", "/v2/special/email/a@example.org", guardAuth},
-	{"GET", "/v2/special/id/7", guardAuth},
-	{"GET", "/v2/special/keycloak_id/kc-1", guardAuth},
-	{"POST", "/v2/special/update", guardAuth},
-	{"POST", "/v2/transaction/", guardAuth},
-	{"PATCH", "/v2/transaction/", guardAuth},
-	{"GET", "/v2/transaction/7", guardAuth},
-	{"POST", "/v2/transaction/hold_token", guardAuth},
-	{"POST", "/v2/transaction/new_token", guardAuth},
-	{"POST", "/v2/transaction/new_token_no_cvv", guardAuth},
-	{"POST", "/v2/transaction/scheduled", guardAuth},
+	{"POST", "/checkout/notify"},
+	{"GET", "/health"},
+	{"GET", "/orders/count/all"},
+	{"POST", "/orders/flag"},
+	{"POST", "/orders/paid"},
+	{"GET", "/payments/activities"},
+	{"GET", "/payments/all/a@example.org"},
+	{"GET", "/payments/payment/m-1"},
+	{"GET", "/status/a@example.org"},
+	{"POST", "/v2/account/"},
+	{"GET", "/v2/account/7"},
+	{"PATCH", "/v2/account/7"},
+	{"DELETE", "/v2/account/7"},
+	{"DELETE", "/v2/account/7/hard"},
+	{"GET", "/v2/account/email/a@example.org"},
+	{"POST", "/v2/account/merge"},
+	{"GET", "/v2/accounts"},
+	{"POST", "/v2/card_detail/"},
+	{"GET", "/v2/card_detail/7"},
+	{"PATCH", "/v2/card_detail/7"},
+	{"DELETE", "/v2/card_detail/7"},
+	{"GET", "/v2/card_details"},
+	{"GET", "/v2/coupon/"},
+	{"POST", "/v2/coupon/"},
+	{"PATCH", "/v2/coupon/7"},
+	{"DELETE", "/v2/coupon/7/redemption/9"},
+	{"POST", "/v2/coupon/7/redemption/9/restore"},
+	{"GET", "/v2/coupon/7/redemptions"},
+	{"GET", "/v2/coupon/mine"},
+	{"POST", "/v2/coupon/redeem"},
+	{"DELETE", "/v2/hh_grant/kc-1"},
+	{"GET", "/v2/hh_request/"},
+	{"POST", "/v2/hh_request/"},
+	{"POST", "/v2/hh_request/7/conclude"},
+	{"GET", "/v2/manual_discount/"},
+	{"POST", "/v2/manual_discount/"},
+	{"DELETE", "/v2/manual_discount/kc-1"},
+	{"POST", "/v2/operation/"},
+	{"POST", "/v2/operation/revert"},
+	{"POST", "/v2/order/"},
+	{"GET", "/v2/order/7"},
+	{"PATCH", "/v2/order/7"},
+	{"DELETE", "/v2/order/7"},
+	{"POST", "/v2/order/7/cancel-scheduled"},
+	{"POST", "/v2/order/offline"},
+	{"POST", "/v2/order/update_token"},
+	{"GET", "/v2/orders"},
+	{"PATCH", "/v2/payment/"},
+	{"GET", "/v2/payment/7"},
+	{"DELETE", "/v2/payment/7"},
+	{"GET", "/v2/payments"},
+	{"GET", "/v2/pricing/monthly/kc-1"},
+	{"GET", "/v2/special/"},
+	{"POST", "/v2/special/"},
+	{"DELETE", "/v2/special/7"},
+	{"DELETE", "/v2/special/delete/kc-1"},
+	{"GET", "/v2/special/email/a@example.org"},
+	{"GET", "/v2/special/id/7"},
+	{"GET", "/v2/special/keycloak_id/kc-1"},
+	{"POST", "/v2/special/update"},
+	{"POST", "/v2/transaction/"},
+	{"PATCH", "/v2/transaction/"},
+	{"GET", "/v2/transaction/7"},
+	{"POST", "/v2/transaction/hold_token"},
+	{"POST", "/v2/transaction/new_token"},
+	{"POST", "/v2/transaction/new_token_no_cvv"},
+	{"POST", "/v2/transaction/scheduled"},
 }
 
 // snapshotPaths is each distinct path in snapshotRoutes, in first-seen order.
@@ -229,6 +228,19 @@ func methodsFor(path string) []string {
 		}
 	}
 	return methods
+}
+
+// contextValues names the values the middleware has put in a request's context,
+// which handlers read and a replaced chain has to set as well.
+func contextValues(ctx context.Context) string {
+	var set []string
+	for _, key := range []string{common.CtxRequestID, common.CtxLogger, common.CtxEventBuilder,
+		common.CtxTokenSource, common.CtxAuthClaims} {
+		if ctx.Value(key) != nil {
+			set = append(set, key)
+		}
+	}
+	return strings.Join(set, " ")
 }
 
 const snapshotOrigin = "https://example.org"
@@ -259,7 +271,7 @@ func serve(h http.Handler, req *http.Request) *httptest.ResponseRecorder {
 // X-Request-ID is generated per request, so only whether it was echoed is
 // recorded; Date and Last-Modified vary run to run.
 var recordedHeaders = []string{
-	"X-Route", "Allow", "Location", "Content-Type", "Content-Length",
+	"X-Route", "X-Ctx", "Allow", "Location", "Content-Type", "Content-Length",
 	"X-Content-Type-Options", "WWW-Authenticate", "Vary",
 	"Access-Control-Allow-Origin", "Access-Control-Allow-Credentials",
 	"Access-Control-Allow-Methods", "Access-Control-Allow-Headers",

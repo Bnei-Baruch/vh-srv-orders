@@ -142,6 +142,38 @@ repo.RequestToken json [application/json] "a string"
   err: json: cannot unmarshal string into Go value of type repo.RequestToken
   value: {"FirstName":null,"LastName":null,"Email":null,"Phone":null,"Country":null,"UserKey":null,"Currency":null,"Reference":null,"VAT":null,"SKU":null,"Installements":null,"Organization":null,"OrderLanguage":null,"SuccessURL":null,"ErrorURL":null,"CancelURL":null}
 
+repo.RequestUpdateToken json [application/json] 
+  err: EOF
+  value: {"token":"","order_id":0,"param_x":"","card_number":"","card_exp":""}
+
+repo.RequestUpdateToken json [application/json] {}
+  err: <nil>
+  value: {"token":"","order_id":0,"param_x":"","card_number":"","card_exp":""}
+
+repo.RequestUpdateToken json [application/json] null
+  err: <nil>
+  value: {"token":"","order_id":0,"param_x":"","card_number":"","card_exp":""}
+
+repo.RequestUpdateToken json [application/json] []
+  err: json: cannot unmarshal array into Go value of type repo.RequestUpdateToken
+  value: {"token":"","order_id":0,"param_x":"","card_number":"","card_exp":""}
+
+repo.RequestUpdateToken json [application/json] {
+  err: unexpected EOF
+  value: {"token":"","order_id":0,"param_x":"","card_number":"","card_exp":""}
+
+repo.RequestUpdateToken json [application/json] {"unknown_field":1}
+  err: <nil>
+  value: {"token":"","order_id":0,"param_x":"","card_number":"","card_exp":""}
+
+repo.RequestUpdateToken json [application/json] {}
+  err: <nil>
+  value: {"token":"","order_id":0,"param_x":"","card_number":"","card_exp":""}
+
+repo.RequestUpdateToken json [application/json] "a string"
+  err: json: cannot unmarshal string into Go value of type repo.RequestUpdateToken
+  value: {"token":"","order_id":0,"param_x":"","card_number":"","card_exp":""}
+
 repo.RequestPaid json [application/json] 
   err: EOF
   value: {"user_key":null,"transaction_id":null,"additional_details_param_x":null,"authNo":null,"confirmation_key":null,"success":null,"token":null,"error":null,"card_hebrew_name":null,"credit_card_abroad_card":null,"credit_card_brand":null,"credit_card_company_clearer":null,"credit_card_company_issuer":null,"credit_type":null,"credit_card_number":null,"credit_card_exp_date":null,"debit_code":null,"debit_currency":null,"debit_total":null,"debit_type":null,"first_payment_total":null,"fixed_payment_total":null,"j_param":null,"total_payments":null,"transaction_init_time":null,"transaction_pelecard_id":null,"transaction_update_time":null,"voucher_id":null}

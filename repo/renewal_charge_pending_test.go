@@ -102,6 +102,65 @@ func TestFinalizeRenewal_DeclineReturnsAHeldOrderToTorenew(t *testing.T) {
 	assert.Empty(t, pending, "a settled payment is no longer pending")
 }
 
+// A course registration's first charge held and then settled as not charged:
+// the payment fails, the order stays scheduled for the next day's retry, and
+// the hold is released (flag cleared, not torenew, which is the monthly run's).
+// Left charge_pending, reconcile-pending reported it as stranded every night.
+func TestFinalizeRenewal_DeclineReleasesAHeldScheduledOrder(t *testing.T) {
+	db, ctx := newTestDB(t)
+	orderID := scheduledOrder(t, db, ctx, "kc-held-student", time.Now().Add(-time.Hour), true)
+	payment := heldRenewalPayment(t, db, ctx, orderID)
+
+	payment.PaymentStatus = null.StringFrom(common.PaymentStatusFailed)
+	payment.Success = null.StringFrom("0")
+	require.NoError(t, db.FinalizeRenewal(ctx, uint(orderID), payment))
+
+	order, err := db.GetOrderByID(ctx, uint(orderID))
+	require.NoError(t, err)
+	assert.Equal(t, common.OrderStatusScheduled, order.Status.String, "a decline leaves a registration scheduled")
+	assert.False(t, order.Flag.Valid, "the hold is released, and not to torenew")
+	stranded, err := db.GetStrandedChargePendingOrders(ctx)
+	require.NoError(t, err)
+	assert.Empty(t, stranded)
+	due, err := db.GetScheduledOrderIDsDue(ctx)
+	require.NoError(t, err)
+	assert.Contains(t, due, uint(orderID), "retried by the next charge-scheduled")
+}
+
+// A membership cancelled while its charge was held keeps its cancel when the
+// charge settles as not charged, and is not left held either.
+func TestFinalizeRenewal_DeclineReleasesAHeldCancelledOrder(t *testing.T) {
+	db, ctx := newTestDB(t)
+	_, orderID, _ := setupRenewalTestData(t, db, ctx)
+	payment := heldRenewalPayment(t, db, ctx, orderID)
+	_, err := db.pool.Exec(ctx, `UPDATE orders SET "Status" = $1 WHERE id = $2`, common.OrderStatusCancelled, orderID)
+	require.NoError(t, err)
+
+	payment.PaymentStatus = null.StringFrom(common.PaymentStatusFailed)
+	payment.Success = null.StringFrom("0")
+	require.NoError(t, db.FinalizeRenewal(ctx, uint(orderID), payment))
+
+	order, err := db.GetOrderByID(ctx, uint(orderID))
+	require.NoError(t, err)
+	assert.Equal(t, common.OrderStatusCancelled, order.Status.String)
+	assert.False(t, order.Flag.Valid, "a cancelled membership is not put back to torenew")
+	stranded, err := db.GetStrandedChargePendingOrders(ctx)
+	require.NoError(t, err)
+	assert.Empty(t, stranded)
+}
+
+// heldRenewalPayment creates the order's renewal payment and holds the order
+// charge_pending, as processOrder does on a charge with no known outcome.
+func heldRenewalPayment(t *testing.T, db *OrdersDB, ctx context.Context, orderID int) *Payment {
+	t.Helper()
+	data, err := db.LoadRenewalData(ctx, uint(orderID))
+	require.NoError(t, err)
+	payment, err := db.CreateRenewalPayment(ctx, data, 80, common.CurrencyNIS, "v1", null.JSON{}, "t")
+	require.NoError(t, err)
+	require.NoError(t, db.MarkRenewalChargePending(ctx, uint(orderID)))
+	return payment
+}
+
 // Settled as charged, a held order is renewed like any successful charge.
 func TestFinalizeRenewal_SuccessRenewsAHeldOrder(t *testing.T) {
 	db, ctx := newTestDB(t)
@@ -149,7 +208,7 @@ func TestFinalizeRenewal_DeclineLeavesOtherFlagsAlone(t *testing.T) {
 func TestFlagStep_KeepsAHeldOrderHeld(t *testing.T) {
 	db, ctx := newTestDB(t)
 	_, orderID, _ := setupRenewalTestData(t, db, ctx)
-	_, err := db.pool.Exec(ctx, `UPDATE orders SET userkey = 'uk-held', "ProductType" = $1,
+	_, err := db.pool.Exec(ctx, `UPDATE orders SET "ProductType" = $1,
 		"Status" = $2, "PaymentDate" = now() - interval '2 months' WHERE id = $3`,
 		common.ProductTypeGlobalMembership, common.OrderStatusPaid, orderID)
 	require.NoError(t, err)

@@ -70,7 +70,7 @@ func scheduledOrder(t *testing.T, db *OrdersDB, ctx context.Context, kc string, 
 		o.CardDetailsId = null.IntFrom(activeCard(t, db, ctx, accountID))
 	}
 	courseRedemption(t, db, ctx, kc, chargeOn)
-	return insertOrder(t, db, ctx, o, kc)
+	return insertOrder(t, db, ctx, o)
 }
 
 // courseRedemption gives kc a redemption of a coupon charging on chargeOn.
@@ -151,7 +151,7 @@ func TestRedeemCoupon_ChargeOn_MemberGetsItOnTheirOrder(t *testing.T) {
 	db, ctx := newTestDB(t)
 	c := mustCreate(t, db, ctx, chargeOnCoupon("COURSE-BBBBB"))
 	accountID := accountForKey(t, db, ctx, "kc-member")
-	insertOrder(t, db, ctx, renewableOrder(accountID, common.OrderStatusNoSuccess, time.Now().AddDate(0, -1, 0)), "kc-member")
+	insertOrder(t, db, ctx, renewableOrder(accountID, common.OrderStatusNoSuccess, time.Now().AddDate(0, -1, 0)))
 
 	r, err := db.RedeemCoupon(ctx, "kc-member", "COURSE-BBBBB", "IL")
 	require.NoError(t, err)
@@ -167,7 +167,7 @@ func TestRedeemCoupon_PlainCoupon_StillOpenToMembers(t *testing.T) {
 	db, ctx := newTestDB(t)
 	mustCreate(t, db, ctx, percentCoupon("PLAIN-AAAAA", 3, 10))
 	accountID := accountForKey(t, db, ctx, "kc-member")
-	insertOrder(t, db, ctx, renewableOrder(accountID, common.OrderStatusPaid, time.Now()), "kc-member")
+	insertOrder(t, db, ctx, renewableOrder(accountID, common.OrderStatusPaid, time.Now()))
 
 	r, err := db.RedeemCoupon(ctx, "kc-member", "PLAIN-AAAAA", "IL")
 	require.NoError(t, err)
@@ -209,7 +209,7 @@ func TestCreateScheduledOrder_RefusesRecurringMember(t *testing.T) {
 	_, err := db.RedeemCoupon(ctx, "kc-student", "COURSE-DDDDD", "IL")
 	require.NoError(t, err)
 	accountID := accountForKey(t, db, ctx, "kc-student")
-	insertOrder(t, db, ctx, renewableOrder(accountID, common.OrderStatusPaid, time.Now()), "kc-student")
+	insertOrder(t, db, ctx, renewableOrder(accountID, common.OrderStatusPaid, time.Now()))
 
 	_, err = db.CreateScheduledOrder(ctx, scheduledReq("kc-student"))
 	assert.ErrorIs(t, err, common.ErrCouponActiveMember)
@@ -223,7 +223,7 @@ func TestCreateScheduledOrder_FormerMemberSignsUp(t *testing.T) {
 		kc := "kc-" + status
 		_, err := db.RedeemCoupon(ctx, kc, "COURSE-FFFFF", "IL")
 		require.NoError(t, err)
-		insertOrder(t, db, ctx, renewableOrder(accountForKey(t, db, ctx, kc), status, time.Now().AddDate(-1, 0, 0)), kc)
+		insertOrder(t, db, ctx, renewableOrder(accountForKey(t, db, ctx, kc), status, time.Now().AddDate(-1, 0, 0)))
 
 		_, err = db.CreateScheduledOrder(ctx, scheduledReq(kc))
 		assert.NoError(t, err, status)
@@ -289,7 +289,7 @@ func TestCancelScheduledOrder_WithdrawsOrderAndCard_MayRegisterAgain(t *testing.
 func TestCancelScheduledOrder_LeavesOtherOrdersAlone(t *testing.T) {
 	db, ctx := newTestDB(t)
 	accountID := accountForKey(t, db, ctx, "kc-member")
-	paid := insertOrder(t, db, ctx, renewableOrder(accountID, common.OrderStatusPaid, time.Now()), "kc-member")
+	paid := insertOrder(t, db, ctx, renewableOrder(accountID, common.OrderStatusPaid, time.Now()))
 
 	assert.ErrorIs(t, db.CancelScheduledOrder(ctx, paid, ""), common.ErrNoRowsAffected)
 	got, err := db.GetOrderByID(ctx, uint(paid))
@@ -321,7 +321,7 @@ func TestLoadRenewalData_CardWithoutPaidPayment_NotPayAtCourseEnd_StillFails(t *
 	accountID := accountForKey(t, db, ctx, "kc-declined")
 	o := renewableOrder(accountID, common.OrderStatusNoSuccess, time.Now())
 	o.CardDetailsId = null.IntFrom(activeCard(t, db, ctx, accountID))
-	orderID := insertOrder(t, db, ctx, o, "kc-declined")
+	orderID := insertOrder(t, db, ctx, o)
 
 	_, err := db.LoadRenewalData(ctx, uint(orderID))
 	assert.ErrorIs(t, err, common.ErrPrePayment, "a declined checkout with a card added later is not charged")
@@ -343,7 +343,7 @@ func TestCloseStaleScheduledOrders_MemberMeanwhileOrRevokedCoupon(t *testing.T) 
 	member := scheduledOrder(t, db, ctx, "kc-member", dueAt, true)
 	order, err := db.GetOrderByID(ctx, uint(member))
 	require.NoError(t, err)
-	insertOrder(t, db, ctx, renewableOrder(order.AccountID.Int, common.OrderStatusPaid, time.Now()), "kc-member")
+	insertOrder(t, db, ctx, renewableOrder(order.AccountID.Int, common.OrderStatusPaid, time.Now()))
 	revoked := scheduledOrder(t, db, ctx, "kc-revoked", dueAt, true)
 	_, err = db.pool.Exec(ctx, `UPDATE coupon_redemptions SET revoked_at = now() WHERE keycloak_id = 'kc-revoked'`)
 	require.NoError(t, err)
@@ -505,22 +505,6 @@ func TestCloseStaleScheduledOrders_CouponNoLongerPrices(t *testing.T) {
 	assert.ElementsMatch(t, []uint{uint(disabled), uint(ended)}, closed, "closed rather than charged at full price")
 }
 
-// An old order whose account lost its UserKey (migration 28 made empty ones NULL) is
-// still the member's through orders.userkey.
-func TestGetAllOrders_KeycloakID_MatchesOrderUserKey(t *testing.T) {
-	db, ctx := newTestDB(t)
-	var acc int
-	require.NoError(t, db.pool.QueryRow(ctx, `INSERT INTO accounts ("Email") VALUES ('old@test.test') RETURNING id`).Scan(&acc))
-	_, err := db.pool.Exec(ctx, `INSERT INTO orders ("AccountID", userkey, "Status", "Amount", "Type", "ProductType", updated_at)
-		VALUES ($1, 'kc-old', 'paid', 0, 'recurring', 'globalmembership', now() - interval '1 second')`, acc)
-	require.NoError(t, err)
-
-	to := time.Now().Add(time.Hour)
-	orders, err := db.GetAllOrders(ctx, 0, 10, nil, &to, "", "", "", "", "", 0, "kc-old", "", "")
-	require.NoError(t, err)
-	assert.Len(t, *orders, 1)
-}
-
 func TestRedeemCoupon_ChargeOn_HelphaverRefused(t *testing.T) {
 	db, ctx := newTestDB(t)
 	mustCreate(t, db, ctx, chargeOnCoupon("COURSE-HHHHH"))
@@ -567,9 +551,9 @@ func TestCouponMonths_PricedInsideTheMonthsOnly(t *testing.T) {
 	db, ctx := newTestDB(t)
 	mustCreate(t, db, ctx, percentCoupon("PLAIN-AAAAA", 3, 10))
 	automatic := accountForKey(t, db, ctx, "kc-automatic")
-	insertOrder(t, db, ctx, renewableOrder(automatic, common.OrderStatusPaid, time.Now()), "kc-automatic")
+	insertOrder(t, db, ctx, renewableOrder(automatic, common.OrderStatusPaid, time.Now()))
 	manual := accountForKey(t, db, ctx, "kc-manual")
-	insertOrder(t, db, ctx, manualOrder(manual, time.Now(), 1), "kc-manual")
+	insertOrder(t, db, ctx, manualOrder(manual, time.Now(), 1))
 
 	for _, kc := range []string{"kc-automatic", "kc-manual"} {
 		t.Run(kc, func(t *testing.T) {
@@ -617,7 +601,7 @@ func TestCreateScheduledOrder_ManualMember(t *testing.T) {
 	db, ctx := newTestDB(t)
 	mustCreate(t, db, ctx, chargeOnCoupon("COURSE-MANUAL"))
 	manual := func(kc string, o func(accountID int) Order) {
-		insertOrder(t, db, ctx, o(accountForKey(t, db, ctx, kc)), kc)
+		insertOrder(t, db, ctx, o(accountForKey(t, db, ctx, kc)))
 		_, err := db.RedeemCoupon(ctx, kc, "COURSE-MANUAL", "IL")
 		require.NoError(t, err)
 	}
@@ -645,7 +629,7 @@ func TestCloseStaleScheduledOrders_ManualMemberStillCovered(t *testing.T) {
 	orderID := scheduledOrder(t, db, ctx, "kc-manual", time.Now().Add(-time.Hour), true)
 	order, err := db.GetOrderByID(ctx, uint(orderID))
 	require.NoError(t, err)
-	insertOrder(t, db, ctx, manualOrder(order.AccountID.Int, time.Now().AddDate(0, 0, -10), 1), "kc-manual")
+	insertOrder(t, db, ctx, manualOrder(order.AccountID.Int, time.Now().AddDate(0, 0, -10), 1))
 
 	closed, err := db.CloseStaleScheduledOrders(ctx)
 	require.NoError(t, err)
@@ -660,7 +644,7 @@ func TestScheduledOrders_ManualMemberOnAnotherAccountOfTheEmail(t *testing.T) {
 	for _, kc := range []string{"kc-due", "kc-new"} {
 		other, err := db.CreateAccount(ctx, Account{Email: null.StringFrom(strings.ToUpper(kc) + "@EXAMPLE.COM")})
 		require.NoError(t, err)
-		insertOrder(t, db, ctx, manualOrder(other, time.Now().AddDate(0, 0, -10), 1), "")
+		insertOrder(t, db, ctx, manualOrder(other, time.Now().AddDate(0, 0, -10), 1))
 	}
 	accountForKey(t, db, ctx, "kc-new")
 	_, err := db.RedeemCoupon(ctx, "kc-new", "COURSE-EMAIL", "IL")
@@ -680,7 +664,7 @@ func TestCreateScheduledOrder_FirstRegistrationEmailAlreadyPays(t *testing.T) {
 	mustCreate(t, db, ctx, chargeOnCoupon("COURSE-FIRST"))
 	legacy, err := db.CreateAccount(ctx, Account{Email: null.StringFrom("KC-FIRST@example.com")})
 	require.NoError(t, err)
-	insertOrder(t, db, ctx, renewableOrder(legacy, common.OrderStatusPaid, time.Now()), "")
+	insertOrder(t, db, ctx, renewableOrder(legacy, common.OrderStatusPaid, time.Now()))
 	_, err = db.RedeemCoupon(ctx, "kc-first", "COURSE-FIRST", "IL")
 	require.NoError(t, err)
 

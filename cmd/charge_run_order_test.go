@@ -5,6 +5,8 @@ import (
 	"go/parser"
 	"go/token"
 	"testing"
+
+	"github.com/Bnei-Baruch/vh-srv-orders/pkg/pelecard"
 )
 
 // funcDecl parses billing.go and returns the named function or method. Parsed,
@@ -128,5 +130,18 @@ func TestChargeParts_ServiceOnlyWires(t *testing.T) {
 				"build it in newChargeParts instead, or add it here only if it cannot exit",
 				fset.Position(call.Pos()), name)
 		}
+	}
+}
+
+// --dry-run promises no live charges, and this switch is all that keeps the
+// promise: inverted, a dry run would charge real cards.
+func TestNewChargeParts_DryRunNeverChargesForReal(t *testing.T) {
+	executor := newChargeParts(true).chargeExecutor
+	if _, ok := executor.(*pelecard.DryRunChargeExecutor); !ok {
+		t.Errorf("a dry run must use the dry-run executor, got %T", executor)
+	}
+	executor = newChargeParts(false).chargeExecutor
+	if _, ok := executor.(*pelecard.Client); !ok {
+		t.Errorf("a real run must charge through the Pelecard client, got %T", executor)
 	}
 }

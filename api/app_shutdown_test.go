@@ -258,12 +258,17 @@ func TestStopServerCancelsRequestsThatOutlastTheGrace(t *testing.T) {
 		close(cancelled)
 	})
 
-	port := freePort(t)
-	server := &http.Server{Addr: "127.0.0.1:" + port, Handler: handler}
-	go func() { _ = server.ListenAndServe() }()
+	// Listening before the request is sent: one that arrives before Serve
+	// waits in the backlog instead of being refused.
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	server := &http.Server{Handler: handler}
+	go func() { _ = server.Serve(listener) }()
 
 	go func() {
-		resp, err := http.Get("http://127.0.0.1:" + port + "/")
+		resp, err := http.Get("http://" + listener.Addr().String() + "/")
 		if err == nil {
 			_ = resp.Body.Close()
 		}

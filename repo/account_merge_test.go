@@ -32,7 +32,7 @@ func seedAccountWithRows(t *testing.T, db *OrdersDB, ctx context.Context, key, e
 		`INSERT INTO accounts ("UserKey", "Email", created_at) VALUES ($1, $2, now()) RETURNING id`,
 		null.NewString(key, key != ""), email).Scan(&accountID))
 	require.NoError(t, db.pool.QueryRow(ctx,
-		`INSERT INTO orders ("AccountID", userkey) VALUES ($1, $2) RETURNING id`, accountID, key).Scan(&orderID))
+		`INSERT INTO orders ("AccountID") VALUES ($1) RETURNING id`, accountID).Scan(&orderID))
 	require.NoError(t, db.pool.QueryRow(ctx,
 		`INSERT INTO card_details (cc_number, cc_expdate, account_id, active, token) VALUES ('4580', '1230', $1, true, 'tok') RETURNING id`,
 		accountID).Scan(&cardID))
@@ -243,7 +243,7 @@ func TestPerformOperation_QuoteInEmail_RenamesAndReverts(t *testing.T) {
 
 	account := func() (email, key, orderKey string) {
 		require.NoError(t, db.pool.QueryRow(ctx, `SELECT "Email", "UserKey" FROM accounts WHERE id = $1`, accountID).Scan(&email, &key))
-		require.NoError(t, db.pool.QueryRow(ctx, `SELECT userkey FROM orders WHERE id = $1`, orderID).Scan(&orderKey))
+		require.NoError(t, db.pool.QueryRow(ctx, `SELECT a."UserKey" FROM orders o JOIN accounts a ON a.id = o."AccountID" WHERE o.id = $1`, orderID).Scan(&orderKey))
 		return
 	}
 	email, key, orderKey := account()
@@ -378,7 +378,7 @@ func TestRevertOperation_AccountChangedSince_ChangesNothing(t *testing.T) {
 
 	var accountKey, orderKey, status string
 	require.NoError(t, db.pool.QueryRow(ctx, `SELECT "UserKey" FROM accounts WHERE id = $1`, accountID).Scan(&accountKey))
-	require.NoError(t, db.pool.QueryRow(ctx, `SELECT userkey FROM orders WHERE id = $1`, orderID).Scan(&orderKey))
+	require.NoError(t, db.pool.QueryRow(ctx, `SELECT a."UserKey" FROM orders o JOIN accounts a ON a.id = o."AccountID" WHERE o.id = $1`, orderID).Scan(&orderKey))
 	require.NoError(t, db.pool.QueryRow(ctx, `SELECT status FROM operation_trace`).Scan(&status))
 	assert.Equal(t, []string{"kc-new", "kc-new", "success"}, []string{accountKey, orderKey, status})
 }

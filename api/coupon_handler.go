@@ -1,6 +1,7 @@
 package api
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -413,6 +414,16 @@ func strPtrVal(s *string) string {
 }
 
 func (o *CouponAPI) handleRevokeRedemption(c *gin.Context) {
+	o.setRedemptionRevoked(c, o.repo.RevokeRedemption, "Revoked!")
+}
+
+func (o *CouponAPI) handleRestoreRedemption(c *gin.Context) {
+	o.setRedemptionRevoked(c, o.repo.RestoreRedemption, "Restored!")
+}
+
+// setRedemptionRevoked runs revoke or restore on /:id/redemption/:rid; 404 when
+// the redemption is missing or already in that state.
+func (o *CouponAPI) setRedemptionRevoked(c *gin.Context, apply func(context.Context, int, int) error, message string) {
 	if !hasAnyRole(c, common.RoleRoot, common.RoleAdmin) {
 		return
 	}
@@ -426,16 +437,16 @@ func (o *CouponAPI) handleRevokeRedemption(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid rid! Accepted value is INTEGER", "success": false})
 		return
 	}
-	if err := o.repo.RevokeRedemption(c.Request.Context(), couponID, redemptionID); err != nil {
+	if err := apply(c.Request.Context(), couponID, redemptionID); err != nil {
 		if errors.Is(err, common.ErrNoRowsAffected) {
-			c.Status(http.StatusNotFound)
+			c.JSON(http.StatusNotFound, gin.H{"error": "No such redemption, or it is already in that state", "success": false})
 		} else {
 			c.Status(http.StatusInternalServerError)
-			_ = c.Error(fmt.Errorf("repo.RevokeRedemption: %w", err))
+			_ = c.Error(fmt.Errorf("setRedemptionRevoked: %w", err))
 		}
 		return
 	}
-	c.JSON(http.StatusOK, gin.H{"message": "Revoked!", "success": true})
+	c.JSON(http.StatusOK, gin.H{"message": message, "success": true})
 }
 
 // redeemCouponResponse renders the redemption benefit dates as inclusive Jerusalem

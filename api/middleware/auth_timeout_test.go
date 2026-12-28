@@ -65,15 +65,22 @@ func TestFailoverOIDCTokenVerifier_KeyFetchThatNeverAnswersIsRetried(t *testing.
 	require.NoError(t, err)
 
 	token := unsignedToken(server.URL)
-	for attempt := 1; attempt <= 2; attempt++ {
+	verify := func() {
 		start := time.Now()
 		_, err := verifier.Verify(context.Background(), token)
 		assert.Error(t, err)
 		assert.Less(t, time.Since(start), 5*time.Second)
-
 	}
-	assert.EqualValues(t, 2, keyFetches.Load(), "each Verify should fetch keys again after the stuck fetch timed out")
+	verify()
+	require.EqualValues(t, 1, keyFetches.Load())
 
+	// go-oidc reports a fetch's result just before it frees the slot, so a
+	// Verify right behind it can still get the first fetch's error.
+	for deadline := time.Now().Add(5 * time.Second); keyFetches.Load() < 2 && time.Now().Before(deadline); {
+		verify()
+		time.Sleep(time.Millisecond)
+	}
+	assert.EqualValues(t, 2, keyFetches.Load(), "a Verify after the stuck fetch timed out should fetch keys again")
 }
 
 // Discovery that never answers must fail startup, so LogFatal runs, instead of

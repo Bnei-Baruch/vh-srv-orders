@@ -7,7 +7,8 @@
 # The external_payments base URL is a constant (pkg/pelecard/types.go), not
 # configuration, so a binary built from the tree as is charges real cards. This
 # rewrites it in a throwaway worktree, builds there, and deletes the binary
-# again unless no production checkout host is left anywhere in it.
+# again if a real payment host is left anywhere in it: kbb1.com, or pelecard.biz,
+# which orders called directly before #13.
 set -euo pipefail
 
 if [ $# -ne 2 ]; then
@@ -15,6 +16,7 @@ if [ $# -ne 2 ]; then
   exit 2
 fi
 ref=$1
+mkdir -p "$(dirname "$2")"
 out_dir=$(cd "$(dirname "$2")" && pwd)
 out="$out_dir/$(basename "$2")"
 fake_url=${SIM_FAKE_URL:-http://127.0.0.1:18990}
@@ -45,9 +47,9 @@ echo "pointed $patched file(s) at $fake_url"
 
 CGO_ENABLED=0 go build -o "$out" .
 
-if grep -a -q 'kbb1\.com' "$out"; then
+if grep -a -qE 'kbb1\.com|pelecard\.biz' "$out"; then
   rm -f "$out"
-  echo "REFUSING: the build of $ref still names a kbb1.com host; extend the patch above" >&2
+  echo "REFUSING: the build of $ref still names a kbb1.com or pelecard.biz host; extend the patch above" >&2
   exit 1
 fi
 echo "built $out from $(git rev-parse --short HEAD)"

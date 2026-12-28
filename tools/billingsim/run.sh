@@ -9,7 +9,6 @@
 # Writes sim-out/<run-name>.log (orders) and sim-out/<run-name>.calls.jsonl
 # (every call the fake got). Environment, all optional:
 #   SIM_PGPORT (55442) SIM_PGUSER (postgres) SIM_PGPASSWORD (pg)  -- host is always localhost
-#   SIM_NATS_URL (nats://localhost:4222)  -- must be on this machine
 #   SIM_FAKE_ADDR (127.0.0.1:18990)  -- must match the URL build.sh used
 #   SIM_OUT (sim-out)
 set -euo pipefail
@@ -33,7 +32,6 @@ shift
 
 fake_addr=${SIM_FAKE_ADDR:-127.0.0.1:18990}
 fake_url="http://$fake_addr"
-nats_url=${SIM_NATS_URL:-nats://localhost:4222}
 out=${SIM_OUT:-sim-out}
 
 # --- guards: nothing below may reach anything but this machine -------------
@@ -42,17 +40,10 @@ if [ ! -x "$binary" ]; then
   exit 2
 fi
 binary="$(cd "$(dirname "$binary")" && pwd)/$(basename "$binary")"
-if grep -a -q 'kbb1\.com' "$binary"; then
-  echo "REFUSING: $binary names a kbb1.com host and would charge real cards; build it with build.sh" >&2
+if grep -a -qE 'kbb1\.com|pelecard\.biz' "$binary"; then
+  echo "REFUSING: $binary names a real payment host (kbb1.com or pelecard.biz); build it with build.sh" >&2
   exit 1
 fi
-nats_host=${nats_url#*://}
-nats_host=${nats_host##*@}
-nats_host=${nats_host%%[:/]*}
-case "$nats_host" in
-  localhost|127.0.0.1) ;;
-  *) echo "REFUSING: NATS at $nats_host is not on this machine" >&2; exit 1 ;;
-esac
 case "$fake_addr" in
   127.0.0.1:*|localhost:*) ;;
   *) echo "REFUSING: SIM_FAKE_ADDR=$fake_addr is not loopback" >&2; exit 1 ;;
@@ -74,10 +65,15 @@ for _ in $(seq 50); do
   curl -s -o /dev/null --max-time 1 "$fake_url/v1/profiles" && break
   sleep 0.1
 done
+if ! curl -s -o /dev/null --max-time 1 "$fake_url/v1/profiles"; then
+  echo "fakeext did not start, see $out/$name.fakeext.log" >&2
+  exit 1
+fi
 
 # --- orders -----------------------------------------------------------------
 # An empty working directory, so godotenv finds no .env to load, and env -i,
-# so nothing from this shell (a production DB_* or NATS_URL) leaks in.
+# so nothing from this shell (a production DB_* or NATS_URL) leaks in. Without
+# NATS_URL orders only logs its events.
 rundir="$out/$name.cwd"
 rm -rf "$rundir"
 mkdir -p "$rundir"
@@ -88,7 +84,6 @@ set +e
     APP_ENV=sim APP_MODE=sim SENTRY_DSN= \
     PGHOST=localhost PGPORT="${SIM_PGPORT:-55442}" PGUSER="${SIM_PGUSER:-postgres}" \
     PGPASSWORD="${SIM_PGPASSWORD:-pg}" PGDATABASE="$db" PGSSLMODE=disable \
-    NATS_URL="$nats_url" \
     KEYCLOAK_SERVER_URL="$fake_url" KEYCLOAK_REALM=main KEYCLOAK_CLIENT_ID=sim KEYCLOAK_CLIENT_SECRET=sim \
     PROFILE_SERVICE_URL="$fake_url" ACCOUNTING_SERVICE_URL="$fake_url" QUICKBOOKS_COMPANY_ID=sim \
     PRIORITY_BASE_URL="$fake_url/priority/" PRIORITY_USERNAME=sim PRIORITY_PASSWORD=sim \

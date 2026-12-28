@@ -19,11 +19,11 @@ Used for #77 (charge routes, 403), #85 (unknown charge outcome) and #100
 
 | What | Where |
 |---|---|
-| The checkout host is rewritten to the fake before the build; a binary that still names any `kbb1.com` host is deleted. | `build.sh` |
+| The checkout host is rewritten to the fake before the build; a binary that still names a `kbb1.com` or `pelecard.biz` host is deleted. Versions before #13 called Pelecard directly, so they cannot be built. | `build.sh` |
 | `run.sh` refuses such a binary too, whoever built it. | `run.sh` |
 | The DB host is always `localhost`; only the database name is a parameter. | `run.sh` |
-| NATS must be on this machine; the fake listens on loopback only. | `run.sh`, `fakeext` |
-| orders runs under `env -i` in an empty directory: no `.env`, no `DB_*`/`NATS_URL` from your shell. `SENTRY_DSN` is empty. | `run.sh` |
+| The fake listens on loopback only; if it does not start, orders is not run. | `fakeext`, `run.sh` |
+| orders runs under `env -i` in an empty directory: no `.env`, no `DB_*`/`NATS_URL` from your shell. `SENTRY_DSN` is empty. Without NATS, events are only logged. | `run.sh` |
 | `seed` and `compare` refuse any database URL that is not on this machine. | `localdb` |
 
 ## The fake (`fakeext`)
@@ -53,8 +53,7 @@ logged as `unhandled` and `compare` lists it.
 
 ## Running a comparison
 
-You need Docker, Go, a local NATS (`task dev:standalone` starts one) and a dump of
-the orders DB.
+You need Docker, Go and a dump of the orders DB.
 
 ```sh
 # 1. A local Postgres with the dump restored as "base" (plain SQL dump; owner
@@ -74,7 +73,7 @@ docker exec ordersdb-copy createdb -U postgres -T base after
 tools/billingsim/build.sh origin/master~1 sim-out/orders-before
 tools/billingsim/build.sh origin/master   sim-out/orders-after
 
-# 5. Run the same command on each (SIM_NATS_URL if your NATS needs credentials).
+# 5. Run the same command on each.
 tools/billingsim/run.sh sim-out/orders-before before before -- billing start --month 12 --year 2026
 tools/billingsim/run.sh sim-out/orders-after  after  after  -- billing start --month 12 --year 2026
 
